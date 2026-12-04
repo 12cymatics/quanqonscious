@@ -732,9 +732,7 @@ class FaradayCell3D {
         }
       }
     }
-    /* Divide by minus the control volume of each face. u at the axis and the rim
-       is prescribed, so its gradient there is not solved for and is zeroed; the
-       same for Omega on the floor. */
+
     const Hm = this.H;
     for (let k = 0; k < nth; k++)
       for (let j = 0; j < nz; j++){
@@ -1830,16 +1828,6 @@ class FaradayCell3D {
     return out;
   }
 
-  /* Omega from the physical velocity, and back. The definition is
-         Omega = w - sigma (u dH/dr + (v/r) dH/dtheta)
-     so the two directions differ only in the sign of the slope term. Both are
-     written out rather than one calling the other, because each is a full pass and
-     the caller always knows which way it is going.
-
-     Floor and surface both come out right without a special case: at sigma = 0 the
-     slope term vanishes and Omega is w, which is zero by no slip; at sigma = 1 the
-     slope term is exactly the horizontal advection of the surface, so Omega there
-     is the kinematic condition, dEta/dt. */
   omegaFromW(){
     for (let i = 0; i < this.nr; i++)
       for (let k = 0; k < this.nth; k++)
@@ -1858,26 +1846,7 @@ class FaradayCell3D {
         }
     return this;
   }
-  /* ---- the free surface's pressure, and the time step ------------------- */
 
-  /* The reduced pressure the free surface carries, at every pressure column: the hydrostatic
-     response of the displaced elevation to the instantaneous gravity, the capillary term
-     with the FULL mean curvature rather than its linearisation, and the viscous normal
-     stress with the full rate-of-strain contraction against the true normal.
-
-         q = p - p_atm + rho g_eff (z - h)
-         q_s = rho g_eff eta - gamma kappa + 2 rho nu (n.E.n)
-
-     Here n is the UNIT outward normal, E is the rate-of-strain tensor, and
-     kappa = div(grad eta / sqrt(1 + |grad eta|^2)). The reduced-pressure
-     gradient absorbs the spatially uniform downward gravity term in momentum.
-
-     This is the same expression `surfacePressure` carries in dns/faraday-disc.js, whose two
-     right-hand terms are that solver's flat-surface linearisations of these: `surfaceLaplacian`
-     for the curvature and `wzSurface` for the stress. Nothing is linearised here.
-
-     It is the inhomogeneous DIRICHLET value on the projection, never a force on the
-     predictor -- see `step`. */
   surfacePressure(out){
     const rho = this.rho, g = this.gravity();
     this.curvature(this._kap);
@@ -1890,48 +1859,12 @@ class FaradayCell3D {
     return out;
   }
 
-  /* ONE STEP OF THE NAVIER-STOKES EQUATIONS. Everything above is an operator; this is what
-     makes the file a solver.
-
-     The order is not a matter of taste, and three parts of it were established by
-     measurement rather than by choice:
-
-     1. THE SURFACE PRESSURE IS AN INHOMOGENEOUS DIRICHLET VALUE INSIDE THE PROJECTION, not
-        a force on the predictor. As a predictor force it is p_s/(rho H dsigma) -- O(1/dsigma)
-        -- and the projection then cancels almost all of it, leaving the physical
-        acceleration as the difference of two large numbers and a step limit that collapses
-        with the grid. dns/faraday-disc.js went non-finite 0.57 periods in that way, at
-        nr = 48, nz = 20, m = 12. Resolved inside the projection nothing large cancels: the
-        surface face's gradient gains p_s/(H dsigma) and the top row of the right-hand side
-        loses that term's divergence.
-     2. THE AXIS AND WALL VALUES ARE SET BEFORE Omega IS FORMED FROM THE VELOCITY. Omega is
-        derived from u, v and w, and u at the axis face enters it through the innermost cell's
-        slope term, so setting that value after forming Omega leaves the two inconsistent and
-        the next projection undoes the one before it: measured, a projection asked for 1e-14
-        reported a divergence of 6.74e-2 where the same projection at 1e-9 reported 3.40e-8.
-     3. ETA ADVANCES ON THE CORRECTED Omega AT sigma = 1, which IS the kinematic condition --
-        Omega there is dH/dt by construction, not by differencing H. Pairing the surface
-        pressure at the old time with the surface velocity at the new one is symplectic Euler
-        on the surface oscillator, stable for omega dt < 2 rather than merely less unstable
-        than forward Euler.
-
-     The predictor carries the viscous and advective terms in full. The pressure
-     solve carries q = p - p_atm + rho g_eff (z - h), not total pressure p.
-     The downward body force -g_eff z_hat is absorbed into grad(q), and its
-     free-surface value therefore includes rho g_eff eta. */
   step(dt){
     this.stepBegin(dt);
     this.stepExplicit();
     return this.stepFinish(dt);
   }
 
-  /* step() IN THREE PARTS, so that the middle one can be spread over several threads
-     (dns/cell3d-pool.js) without a second copy of the first or the last. step() is
-     exactly these three in order, and the pool runs exactly these three with the middle
-     one's rows divided among its workers; neither has anything of its own. */
-
-  /* the surface's own state, read BEFORE anything moves: the stresses and the curvature
-     belong to the surface the velocity is being advanced over */
   stepBegin(dt){
     if (!(typeof dt === 'number' && Number.isFinite(dt) && dt > 0)) throw new TypeError(
       `dt = ${dt}: a finite positive time step is required.`);
@@ -1943,12 +1876,6 @@ class FaradayCell3D {
     return this;
   }
 
-  /* the explicit right-hand side: viscous, with the free surface's own traction on the
-     sigma = 1 face, and advective, in the conservative grid-relative form. Over radial rows
-     i0..i1 of every family when they are given, all of them when not. Each output element is
-     formed from the state alone and by the same arithmetic whichever rows are asked for --
-     nothing is accumulated across rows -- so the rows can be formed in any grouping and
-     the union is the whole, bit for bit. dns/check-cell3d-pool.mjs asserts that. */
   stepExplicit(i0, i1){
     this.viscous(this._lu, this._lv, this._lw, this._bcU, this._bcV, this._bcW, i0, i1);
     this.advect(this._au, this._av, this._aw, i0, i1);
@@ -1982,7 +1909,6 @@ class FaradayCell3D {
           w[c] += dt*(nu*lw[c] + aw[c]);
         }
 
-    /* the prescribed values, and only then Omega -- reason 2 above */
     for (let k = 0; k < nth; k++)
       for (let j = 0; j < nz; j++) u[this.iu(nr, k, j)] = 0;      // no penetration at the rim
     for (let i = 0; i < nr; i++)
@@ -1990,7 +1916,6 @@ class FaradayCell3D {
     this.axisU();
     this.omegaFromW();
 
-    /* the projection, with the surface pressure as its Dirichlet value -- reason 1 above */
     this.divergence(u, v, this.om, this._div);
     const scale = rho/dt;
     for (let c = 0; c < this._div.length; c++) this._div[c] *= scale;
