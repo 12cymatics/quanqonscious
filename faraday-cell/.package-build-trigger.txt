@@ -1,0 +1,1 @@
+Temporary trigger for the Faraday self-contained package build. This file is not included in the generated bundle.
