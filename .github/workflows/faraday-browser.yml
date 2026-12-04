@@ -20,7 +20,7 @@ on:
       - tools/check_faraday_startup_browser.mjs
       - .github/workflows/faraday-browser.yml
 permissions:
-  contents: read
+  contents: write
 jobs:
   browser:
     # Pinned, not ubuntu-latest: when that label moved to Ubuntu 26.04, both jobs
@@ -49,7 +49,26 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright@1.56.1
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: node faraday/build-zip.mjs
+      - name: Commit the rebuilt simulation folder and ZIP
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add faraday-cell/ faraday-cell.zip
+          if git diff --cached --quiet; then
+            echo "The committed bundle already matches the sources."
+          else
+            git commit -m "Rebuild Faraday simulation bundle"
+            git push
+          fi
       - run: node tools/check_faraday_startup_browser.mjs faraday-cell
+      - name: Upload the standalone Faraday simulation ZIP
+        if: always() && hashFiles('faraday-cell.zip') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: faraday-cell-package-${{ matrix.browser }}
+          path: faraday-cell.zip
+          if-no-files-found: error
+          retention-days: 14
       - name: Ensure artifact directory exists even if browser evidence generation is skipped or fails
         if: always()
         run: mkdir -p faraday-browser-evidence
