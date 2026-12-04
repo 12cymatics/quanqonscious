@@ -50,6 +50,7 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: node faraday/build-zip.mjs
       - name: Commit the rebuilt simulation folder and ZIP
+        if: github.event_name == 'push'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
