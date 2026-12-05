@@ -101,6 +101,14 @@ footer{margin-top:16px;color:var(--dim);font-size:9.5px;line-height:1.85}
   padding:9px 12px;border-bottom:1px solid var(--edge);flex-wrap:wrap}
 .research-body{padding:12px;display:grid;gap:12px}
 .research p{margin:0;color:var(--ink2);font-size:11px;line-height:1.7;max-width:none}
+.run-command{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 14px;margin:0 0 12px;border:1px solid var(--edge);background:var(--panel)}
+.run-command strong{display:block;margin-top:3px;color:var(--ink);font-size:13px;font-weight:600}
+.run-command p{margin:4px 0 0;color:var(--ink2);font-size:11px;line-height:1.5}
+.run-primary{flex:0 0 auto;border:1px solid var(--cy);border-radius:2px;background:var(--cy);color:var(--void);padding:10px 14px;font:600 12px "IBM Plex Mono",ui-monospace,monospace;cursor:pointer}
+.run-primary:hover{filter:brightness(1.08)}
+.run-primary:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.run-primary:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:620px){.run-command{align-items:stretch;flex-direction:column}.run-primary{width:100%}}
 .research p b{color:var(--ink)}
 .qgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:1px;
   background:var(--edge);border:1px solid var(--edge)}
@@ -120,6 +128,14 @@ footer b{color:var(--ink2);font-weight:500}
 </header>
 <div id="startupStatus" role="status" style="padding:12px;border:1px solid var(--edge);margin-bottom:12px;line-height:1.6">Not started. Open index.html in a full browser, not an attachment or Files preview. If this message stays visible, JavaScript has not run.</div>
 <noscript><p>This simulator requires JavaScript. A static file preview cannot run it. Open the extracted index.html in Safari, Chrome or Firefox on your computer.</p></noscript>
+<div class="run-command" aria-label="Nonlinear simulation launcher">
+  <div>
+    <span class="lab">Active calculation</span>
+    <strong>3D nonlinear free-surface Navier–Stokes</strong>
+    <p id="runStatus" role="status" aria-live="polite">Ready · General SI inputs · pinned contact line · no solver frame computed yet.</p>
+  </div>
+  <button class="run-primary" id="runSolverPrimary" type="button">Run 3D simulation</button>
+</div>
 <script id="startup">
 globalThis.FARADAY_STARTUP = {
   drawn: false,
@@ -135,7 +151,7 @@ globalThis.FARADAY_STARTUP = {
     if (this.drawn || this.failed) return;
     this.drawn = true;
     const status = document.getElementById('startupStatus');
-    status.textContent = 'Canvas rendering started. The active model is identified under surface drawn from. Nonlinear Navier–Stokes physical time can advance much more slowly than wall time.';
+    status.textContent = 'Interface ready. The selected model and solver status are shown below; no nonlinear result is substituted with a modal pattern.';
     status.style.color = 'var(--grn)';
   }
 };
@@ -8743,6 +8759,28 @@ document.getElementById('expBtn').addEventListener('click', async () => {
 })();
 
 let lastBuild = -1;
+let lastRunStatus = '';
+function updateRunStatus(clock, inputError){
+  let message;
+  if (!useSolver){
+    message = 'Modal diagnostic selected. This is a reference visualization, not a nonlinear Navier–Stokes result.';
+  } else if (inputError){
+    message = 'Inputs invalid: ' + inputError;
+  } else if (clock.err){
+    message = 'Nonlinear solver failed: ' + clock.err;
+  } else if (clock.have){
+    message = 'Nonlinear solution · ' + (clock.physT*1000).toFixed(3) + ' ms physical time · '
+      + clock.stepsDone + ' steps · ' + clock.perStep.toFixed(1) + ' ms/step wall time';
+  } else if (solverRequested){
+    message = 'Starting nonlinear integration. No modal or placeholder surface is displayed while the solver has no frame.';
+  } else {
+    message = 'Ready · General SI inputs · pinned contact line · no solver frame computed yet. Press Run 3D simulation to integrate.';
+  }
+  if (message !== lastRunStatus){ $('runStatus').textContent = message; lastRunStatus = message; }
+  const active = !!(useSolver && clock.live && !clock.err);
+  $('runSolverPrimary').disabled = active || !useSolver;
+  $('runSolverPrimary').textContent = active ? 'Solver running' : useSolver && clock.have ? 'Run again' : useSolver ? 'Run 3D simulation' : 'Select 3D N-S below';
+}
 function loop(now){
   try {
   if (renderError) return;
@@ -8758,6 +8796,7 @@ function loop(now){
          state.expression = useSolver || state.experiment ? 1 : amp < MIN_MV ? 0 : 1 - Math.exp(-simT/Math.max(0.15, tfeOf())); }
   const clock = CELL3D.clocks();
   const inputError = $('experimentError').textContent;
+  updateRunStatus(clock, inputError);
   const pending = useSolver && (!clock.have || clock.err || inputError);
   $('sprinkleBtn').disabled = useSolver && !(clock.live && clock.have && !clock.err);
   $('solverOverlay').style.display = pending ? 'flex' : 'none';
@@ -9376,19 +9415,21 @@ $('configurationMode').addEventListener('change', e => {
 });
 $('comparePaper').addEventListener('change', e => { comparePaper = e.target.checked; dirty = true; });
 $('referenceCell').addEventListener('change', e => { referenceCell = e.target.value; dirty = true; });
-$('runSolver').addEventListener('click', () => {
+function startNonlinearSolver(){
   if (experimentMode === 'general' && !commitGeneralInputs()) return;
   if ($('experimentError').textContent) return;
   if (!useSolver){ $('experimentError').textContent = 'Select a 3D N-S engine before starting the solver.'; return; }
   recompute(); solverRequested = true; CELL3D.start(state); dirty = true;
-});
+}
+$('runSolver').addEventListener('click', startNonlinearSolver);
+$('runSolverPrimary').addEventListener('click', startNonlinearSolver);
 
 sprinkle(); recompute();
-$('configurationMode').value = 'reference';
+$('configurationMode').value = 'general';
 $('configurationMode').dispatchEvent(new Event('change'));
-document.querySelector('#srcSeg [data-s="modal"]').click();
-document.querySelector('#rimSeg [data-r="free"]').click();
-document.querySelector('#viewSeg [data-v="sand"]').click();
+/* Start in the real nonlinear model, with the physical contact-line condition.
+   Modal diagnostics remain available as a deliberately selected comparison, not
+   as the page's default picture. The expensive solver still starts only on request. */
 /* The draw-on choice is remembered per browser, as a convenience only: with storage
    blocked the page starts on the CPU, as it always has. */
 try {
