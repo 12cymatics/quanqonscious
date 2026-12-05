@@ -265,7 +265,7 @@ export function stage(dir){
   const standalone = buildStandalone();
   writeFileSync(join(top, 'faraday-cell-standalone.html'), standalone);
   writeFileSync(join(top, 'index.html'), standalone);
-  writeFileSync(join(top, 'START-HERE.txt'), 'Open index.html in a full desktop browser. It contains the simulator and embedded solvers.\nDo not open it in a static attachment or Files preview.\nNo installation or server is needed for index.html.\nThe source page cymatic.html requires a local HTTP server.\nThe nonlinear Navier-Stokes solver is not real-time at its strict accuracy grid.\nSee README.md for modes, tests and numerical limitations.\n');
+  writeFileSync(join(top, 'START-HERE.txt'), 'Open index.html in a full desktop browser. It contains the simulator and embedded solvers.\nThe default is General SI + pinned rim + nonlinear C++/WebAssembly. Press Run 3D simulation to integrate.\nThe C++ engine is the exact-parity faster implementation; worker threads default to browser cores minus one.\nDo not open it in a static attachment or Files preview.\nNo installation or server is needed for index.html.\nThe source page cymatic.html requires a local HTTP server.\nThe strict-accuracy solver is much slower than real time; after its first frame the page estimates drive-period runtime from measured cost.\nSee README.md for model scope, tests and numerical limitations.\n');
   writeFileSync(join(top, 'run-checks.mjs'), runChecksSource());
   for (const p of bundleFiles(top))
     chmodSync(join(top, p), EXECUTABLE.has(p) ? 0o755 : 0o644);
