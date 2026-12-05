@@ -62,6 +62,11 @@ try {
     const opened = await page.evaluate(() => ({ experimentMode, useSolver, rim, view,
       overlay: getComputedStyle(document.getElementById('solverOverlay')).display }));
     assert.deepEqual(opened, { experimentMode: 'general', useSolver: true, rim: 'pinned', view: 'height', overlay: 'flex' });
+    const computeDefaults = await page.evaluate(() => ({ engine: cell3dEngine,
+      threads: cell3dThreads, cores: CELL3D_CORES }));
+    assert.equal(computeDefaults.engine, 'cpp', 'the exact-parity C++/WebAssembly engine is the default');
+    assert.equal(computeDefaults.threads, Math.max(1, computeDefaults.cores - 1),
+      'solver workers leave one reported core free for rendering');
     assert.equal(await page.locator('#runSolverPrimary').isVisible(), true);
     assert.equal(await page.locator('#runSolverPrimary').isEnabled(), true);
     assert.match(await page.locator('#runStatus').innerText(), /no solver frame computed yet/i);
@@ -125,13 +130,14 @@ try {
       });
       assert(nonlinear.grid && nonlinear.grid.nr > 0 && nonlinear.grid.nth > 0 && nonlinear.grid.nz > 0,
         'the nonlinear solver reports its actual grid');
-      assert(nonlinear.engine === 'js' || nonlinear.engine === 'cpp', 'a real solver engine produced the frame');
+      assert.equal(nonlinear.engine, 'cpp', 'the default browser run uses the C++/WebAssembly engine');
       assert(nonlinear.physicalTime > 0 && nonlinear.steps > 0, 'the nonlinear physics clock advanced');
       assert(nonlinear.finite && nonlinear.maxAbsEta > 0, 'the rendered surface contains finite, nonzero solver values');
       assert(nonlinear.tracerCount > 0, 'the solver frame carries its surface tracers');
       assert.equal(nonlinear.overlay, 'none', 'the pending-solver overlay is removed only after a real frame');
       assert.equal(nonlinear.provenance.model, 'nonlinear-incompressible-free-surface-navier-stokes');
-      assert.equal(await page.locator('#runStatus').innerText().then(t => /Nonlinear solution/.test(t)), true);
+      assert.match(await page.locator('#runStatus').innerText(), /Nonlinear solution/);
+      assert.match(await page.locator('#runStatus').innerText(), /drive period at current step cost/);
       await page.screenshot({ path: resolve(out, scenario.name + '-nonlinear-first-frame.png'), fullPage: true });
       await page.evaluate(() => CELL3D.stop());
       await page.waitForFunction(() => !CELL3D.clocks().live);
