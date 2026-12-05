@@ -77,7 +77,7 @@ try {
     await page.locator('#viewSeg [data-v="height"]').click();
     await page.locator('#configurationMode').selectOption('general');
     await page.locator('#rimSeg [data-r="pinned"]').click();
-    await page.locator('#srcSeg [data-s="dns"]').click();
+    await page.locator('#srcSeg [data-s="dnscpp"]').click();
     await page.waitForFunction(() => experimentMode === 'general' && useSolver && rim === 'pinned' && view === 'height' && !dirty);
     const pending = await page.evaluate(async () => {
       let exportError = '';
