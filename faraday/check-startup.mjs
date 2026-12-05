@@ -13,8 +13,11 @@ assert(html.includes("$('runSolverPrimary').addEventListener('click', startNonli
   'the primary action invokes the same real nonlinear solver as the deck action');
 assert(html.includes('let experimentMode = \'general\''), 'general SI mode is the initial experiment');
 assert(html.includes('let useSolver = true;'), 'the nonlinear solver path is selected initially');
-assert.match(html, /<button data-s="dns" aria-pressed="true">3D N-S \(JS\)<\/button>/,
-  'the JavaScript Navier–Stokes engine is selected initially');
+assert.match(html, /<button data-s="dnscpp" aria-pressed="true">3D N-S \(C\+\+\)<\/button>/,
+  'the exact-parity C++/WebAssembly Navier–Stokes engine is selected initially');
+assert.match(html, /let cell3dEngine = 'cpp';/, 'the solver engine state agrees with the selected C++ control');
+assert.match(html, /let cell3dThreads = Math\.max\(1, CELL3D_CORES - 1\);/,
+  'the default solver thread count leaves one reported core for drawing');
 assert.match(html, /<button data-r="pinned" aria-pressed="true">pinned<\/button>/,
   'the supported pinned contact line is selected initially');
 const initStart = html.lastIndexOf("$('configurationMode').value");
