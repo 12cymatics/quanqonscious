@@ -8,6 +8,21 @@ assert(block, 'startup diagnostics script exists');
 assert(html.includes('Not started. Open index.html in a full browser'), 'static preview explains why nothing runs');
 assert(html.includes('<noscript>'), 'JavaScript-disabled browsers receive an explicit notice');
 assert(html.includes('name="viewport"'), 'mobile viewport is declared');
+assert(html.includes('id="runSolverPrimary"'), 'the primary run action is visible above the simulation');
+assert(html.includes("$('runSolverPrimary').addEventListener('click', startNonlinearSolver)"),
+  'the primary action invokes the same real nonlinear solver as the deck action');
+assert(html.includes('let experimentMode = \'general\''), 'general SI mode is the initial experiment');
+assert(html.includes('let useSolver = true;'), 'the nonlinear solver path is selected initially');
+assert.match(html, /<button data-s="dns" aria-pressed="true">3D N-S \(JS\)<\/button>/,
+  'the JavaScript Navier–Stokes engine is selected initially');
+assert.match(html, /<button data-r="pinned" aria-pressed="true">pinned<\/button>/,
+  'the supported pinned contact line is selected initially');
+const initStart = html.lastIndexOf("$('configurationMode').value");
+const initEnd = html.indexOf('requestAnimationFrame(loop)', initStart);
+const initialization = html.slice(initStart, initEnd);
+assert.match(initialization, /value = 'general'/, 'boot remains in general SI mode');
+assert.doesNotMatch(initialization, /data-s="modal".*click|data-r="free".*click|data-v="sand".*click/s,
+  'boot does not silently switch to the modal, free-rim, sand diagnostic');
 const status = { textContent: '', style: {} }, handlers = new Map();
 const context = vm.createContext({
   document: { getElementById: id => { assert.equal(id, 'startupStatus'); return status; } },
@@ -17,9 +32,11 @@ vm.runInContext(block[1], context);
 assert.equal(status.textContent, 'Starting the simulator…');
 assert.equal(context.FARADAY_STARTUP.drawn, false);
 context.FARADAY_STARTUP.ready();
-assert.match(status.textContent, /Canvas rendering started/);
+assert.match(status.textContent, /Interface ready/);
 assert.equal(context.FARADAY_STARTUP.drawn, true);
-assert.match(status.textContent, /physical time/);
+assert.match(html, /updateRunStatus\(clock, inputError\)/, 'solver status is updated from actual worker clocks');
+assert.match(html, /Modal diagnostic selected\. This is a reference visualization, not a nonlinear Navier–Stokes result\./,
+  'modal-only output is labelled as a diagnostic');
 handlers.get('error')({ message: 'required kernel missing' });
 assert.match(status.textContent, /required kernel missing/);
 assert.match(status.textContent, /No substitute/);
