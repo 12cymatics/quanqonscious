@@ -63,7 +63,11 @@ try {
       overlay: getComputedStyle(document.getElementById('solverOverlay')).display }));
     assert.deepEqual(opened, { experimentMode: 'general', useSolver: true, rim: 'pinned', view: 'height', overlay: 'flex' });
     assert.equal(await page.locator('#runSolverPrimary').isVisible(), true);
+    assert.equal(await page.locator('#runSolverPrimary').isEnabled(), true);
     assert.match(await page.locator('#runStatus').innerText(), /no solver frame computed yet/i);
+    assert.match(await page.locator('#solverOverlay').innerText(), /not started/i);
+    if (scenario.name === 'folder-http' || scenario.name === 'folder-mobile')
+      await page.screenshot({ path: resolve(out, scenario.name + '-default-nonlinear.png'), fullPage: true });
     results.push({ name: scenario.name + '-opens-on-nonlinear-pending', opened, passed: true });
     await page.locator('#viewSeg [data-v="height"]').click();
     await page.locator('#configurationMode').selectOption('general');
@@ -97,6 +101,8 @@ try {
     await page.locator('#rimSeg [data-r="free"]').click();
     await page.waitForFunction(() => experimentMode === 'reference' && !useSolver
       && !dirty && state.expression > 0 && !renderError);
+    assert.match(await page.locator('#runStatus').innerText(), /Modal diagnostic selected/);
+    assert.equal(await page.locator('#runSolverPrimary').isDisabled(), true);
     assert.equal(await page.locator('#c').isVisible(), true);
     const initial = await page.evaluate(() => {
       const canvas = document.getElementById('c');
