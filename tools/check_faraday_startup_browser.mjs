@@ -61,8 +61,10 @@ try {
     assert.match(await page.title(), /Faraday|cymatic/i);
     const opened = await page.evaluate(() => ({ experimentMode, useSolver, rim, view,
       overlay: getComputedStyle(document.getElementById('solverOverlay')).display }));
-    assert.deepEqual(opened, { experimentMode: 'reference', useSolver: false, rim: 'free', view: 'sand', overlay: 'none' });
-    results.push({ name: scenario.name + '-opens-on-sand', opened, passed: true });
+    assert.deepEqual(opened, { experimentMode: 'general', useSolver: true, rim: 'pinned', view: 'height', overlay: 'flex' });
+    assert.equal(await page.locator('#runSolverPrimary').isVisible(), true);
+    assert.match(await page.locator('#runStatus').innerText(), /no solver frame computed yet/i);
+    results.push({ name: scenario.name + '-opens-on-nonlinear-pending', opened, passed: true });
     await page.locator('#viewSeg [data-v="height"]').click();
     await page.locator('#configurationMode').selectOption('general');
     await page.locator('#rimSeg [data-r="pinned"]').click();
@@ -103,7 +105,7 @@ try {
       for (let i = 0; i < pixels.length; i += 4) { min = Math.min(min, pixels[i]); max = Math.max(max, pixels[i]); }
       return { simT, running, renderError, renderEngine, useSolver, expression: state.expression, spread: max - min };
     });
-    assert.match(await page.locator('#startupStatus').innerText(), /Canvas rendering started/);
+    assert.match(await page.locator('#startupStatus').innerText(), /Interface ready/);
     assert.equal(initial.running, true);
     assert.equal(initial.renderError, null);
     assert.equal(initial.renderEngine, 'cpu');
