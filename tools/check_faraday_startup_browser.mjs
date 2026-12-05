@@ -95,6 +95,42 @@ try {
     assert.match(await page.locator('#solverOverlay').innerText(), /not started/i);
     results.push({ name: scenario.name + '-general-pinned-pending', pending, passed: true });
 
+    // Exercise the actual nonlinear solver before testing the independent modal diagnostic.
+    await page.locator('#runSolverPrimary').click();
+    await page.waitForFunction(() => CELL3D.clocks().have && CELL3D.clocks().stepsDone > 0,
+      undefined, { timeout: 60000 });
+    const nonlinear = await page.evaluate(() => {
+      const clock = CELL3D.clocks();
+      const frame = CELL3D.lastFrame();
+      let maxAbsEta = 0, finite = true;
+      for (const value of frame.eta || []) {
+        finite &&= Number.isFinite(value);
+        maxAbsEta = Math.max(maxAbsEta, Math.abs(value));
+      }
+      const snapshot = CELL3D.snapshot();
+      return {
+        engine: clock.engine, grid: clock.grid,
+        physicalTime: clock.physT, wallTime: clock.wall,
+        steps: clock.stepsDone, maxAbsEta, finite,
+        provenance: snapshot.provenance,
+        tracerCount: frame.tx?.length ?? 0,
+        overlay: getComputedStyle(document.getElementById('solverOverlay')).display
+      };
+    });
+    assert(nonlinear.grid && nonlinear.grid.nr > 0 && nonlinear.grid.nth > 0 && nonlinear.grid.nz > 0,
+      'the nonlinear solver reports its actual grid');
+    assert(nonlinear.engine === 'js' || nonlinear.engine === 'cpp', 'a real solver engine produced the frame');
+    assert(nonlinear.physicalTime > 0 && nonlinear.steps > 0, 'the nonlinear physics clock advanced');
+    assert(nonlinear.finite && nonlinear.maxAbsEta > 0, 'the rendered surface contains finite, nonzero solver values');
+    assert(nonlinear.tracerCount > 0, 'the solver frame carries its surface tracers');
+    assert.equal(nonlinear.overlay, 'none', 'the pending-solver overlay is removed only after a real frame');
+    assert.equal(nonlinear.provenance.model, 'nonlinear-incompressible-free-surface-navier-stokes');
+    assert.equal(await page.locator('#runStatus').innerText().then(t => /Nonlinear solution/.test(t)), true);
+    await page.screenshot({ path: resolve(out, scenario.name + '-nonlinear-first-frame.png'), fullPage: true });
+    await page.evaluate(() => CELL3D.stop());
+    await page.waitForFunction(() => !CELL3D.clocks().live);
+    results.push({ name: scenario.name + '-nonlinear-first-frame', nonlinear, passed: true });
+
     // Exercise the original playback fixture only after explicitly choosing it.
     await page.locator('#configurationMode').selectOption('reference');
     await page.locator('#srcSeg [data-s="modal"]').click();
