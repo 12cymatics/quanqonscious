@@ -14,10 +14,15 @@ startup errors rather than leaving an unexplained blank surface.
 The ZIP includes both index.html and faraday-cell-standalone.html with identical
 contents. The source cymatic.html is also included, but requires the local HTTP
 server described below. Running from a folder does not itself accelerate the
-numerical solver. General experiment mode uses explicit physical inputs and a
-pinned contact line. Select the nonlinear JavaScript or C++ engine and start the
-solver explicitly. Its initialization and failures remain visible; a modal image
-is not substituted while waiting for a solver frame.
+numerical solver. The page opens in General SI mode with the pinned contact line
+and nonlinear C++/WebAssembly Navier–Stokes engine selected. Press **Run 3D
+simulation** to start the actual integration; no modal image is substituted while
+the solver is waiting for its first frame. The compiled engine uses the same
+discretisation and arithmetic as the JavaScript reference implementation and is
+selected because it is faster. The worker count defaults to one fewer than the
+browser's reported hardware threads, leaving one for drawing. JavaScript remains
+available as an explicit reference engine. Modal diagnostics are a separate,
+explicitly selected comparison and are not a nonlinear fluid result.
 
 
 A nonlinear free-surface simulation of an incompressible Newtonian liquid in a

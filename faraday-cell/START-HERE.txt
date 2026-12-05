@@ -1,6 +1,8 @@
 Open index.html in a full desktop browser. It contains the simulator and embedded solvers.
+The default is General SI + pinned rim + nonlinear C++/WebAssembly. Press Run 3D simulation to integrate.
+The C++ engine is the exact-parity faster implementation; worker threads default to browser cores minus one.
 Do not open it in a static attachment or Files preview.
 No installation or server is needed for index.html.
 The source page cymatic.html requires a local HTTP server.
-The nonlinear Navier-Stokes solver is not real-time at its strict accuracy grid.
-See README.md for modes, tests and numerical limitations.
+The strict-accuracy solver is much slower than real time; after its first frame the page estimates drive-period runtime from measured cost.
+See README.md for model scope, tests and numerical limitations.

@@ -254,8 +254,8 @@ window.addEventListener('unhandledrejection', event => FARADAY_STARTUP.fail(even
       <span class="lab">surface</span>
       <div class="seg" id="srcSeg">
         <button data-s="modal" aria-pressed="false">modal diagnostic</button>
-        <button data-s="dns" aria-pressed="true">3D N-S (JS)</button>
-        <button data-s="dnscpp" aria-pressed="false">3D N-S (C++)</button>
+        <button data-s="dns" aria-pressed="false">3D N-S (JS)</button>
+        <button data-s="dnscpp" aria-pressed="true">3D N-S (C++)</button>
       </div>
     </div>
     <div class="fld">
@@ -2223,8 +2223,15 @@ function updateRunStatus(clock, inputError){
   } else if (clock.err){
     message = 'Nonlinear solver failed: ' + clock.err;
   } else if (clock.have){
+    const periodSteps = clock.grid?.stepsPerPeriod;
+    const periodHours = Number.isFinite(periodSteps) && periodSteps > 0 && clock.perStep > 0
+      ? periodSteps*clock.perStep/3600000 : null;
+    const periodEstimate = periodHours === null ? '' : ' · ≈ ' +
+      (periodHours >= 1 ? periodHours.toFixed(1) + ' h' : (periodHours*60).toFixed(1) + ' min')
+      + '/drive period at current step cost';
     message = 'Nonlinear solution · ' + (clock.physT*1000).toFixed(3) + ' ms physical time · '
-      + clock.stepsDone + ' steps · ' + clock.perStep.toFixed(1) + ' ms/step wall time';
+      + clock.stepsDone + ' steps · ' + clock.perStep.toFixed(1) + ' ms/step wall time'
+      + periodEstimate;
   } else if (solverRequested){
     message = 'Starting nonlinear integration. No modal or placeholder surface is displayed while the solver has no frame.';
   } else {
@@ -2821,14 +2828,14 @@ let useSolver = true;
 /* Which engine the solver path uses: 'js' for dns/faraday-cell3d.js, 'cpp' for the
    same discretisation compiled to WebAssembly. They produce identical fields, which
    dns/check-cell3d-wasm.mjs asserts bit for bit, so this is a choice about time. */
-let cell3dEngine = 'js';
+let cell3dEngine = 'cpp';
 /* S11: how many threads the solver's explicit terms are spread over, this page's solver
    thread included. The answer is the same to the bit on any number -- dns/check-cell3d-pool.mjs
    asserts it and dns/check-page.mjs checks it again here -- so this is a choice about time.
    Offered up to the cores the browser reports, and set by default to one fewer, which leaves
    the drawing a core. */
 const CELL3D_CORES = Math.max(1, Math.floor(navigator.hardwareConcurrency || 1));
-let cell3dThreads = 1;
+let cell3dThreads = Math.max(1, CELL3D_CORES - 1);
 {
   const counts = [...new Set([1, 2, 4, 8, CELL3D_CORES - 1, CELL3D_CORES])]
     .filter(n => n >= 1 && n <= CELL3D_CORES).sort((a, b) => a - b);
