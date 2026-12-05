@@ -99,8 +99,12 @@ try {
     if (scenario.name === 'folder-http'){
       // Exercise the actual nonlinear solver before testing the independent modal diagnostic.
       await page.locator('#runSolverPrimary').click();
-      await page.waitForFunction(() => CELL3D.clocks().have && CELL3D.clocks().stepsDone > 0,
-        undefined, { timeout: 60000 });
+      await page.waitForFunction(() => {
+        const clock = CELL3D.clocks();
+        return (clock.have && clock.stepsDone > 0) || !!clock.err;
+      }, undefined, { timeout: 60000 });
+      assert.equal(await page.evaluate(() => CELL3D.clocks().err), null,
+        'nonlinear worker startup/step error');
       const nonlinear = await page.evaluate(() => {
         const clock = CELL3D.clocks();
         const frame = CELL3D.lastFrame();
