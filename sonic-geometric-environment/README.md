@@ -13,7 +13,7 @@ The Faraday and hypercube tabs load the existing applications from their reposit
 ## Current implementation
 
 - 180 BPM default tempo; adjustable from 60–240 BPM.
-- Local audio-file playback and live FFT analysis through Web Audio.
+- Local audio-file playback and live FFT analysis through Web Audio. The media-element source is created for each newly selected file, while the analyser graph is retained across stop/restart.
 - 4D tesseract vertex/edge construction, four-plane rotation and perspective projection.
 - Audio-reactive cymatic-style radial field and screen-space projection rays.
 - Links into the existing Faraday basin application and toroidal hypercube viewer.
