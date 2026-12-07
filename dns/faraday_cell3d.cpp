@@ -2040,7 +2040,6 @@ void cell3d_curvature(double* out){
     if (!(r > 0.9*R)) continue;
     const int wallStencil = i >= nr - 4;
     const int start = wallStencil ? nr - 4 : (i - 2 < 0 ? 0 : (i - 2 > nr - 5 ? nr - 5 : i - 2));
-    const int target = i - start;
     double nodes[5], d1[5], d2[5];
     for (int m = 0; m < 5; m++)
       nodes[m] = (wallStencil && m == 4) ? R : rc[start + m];
