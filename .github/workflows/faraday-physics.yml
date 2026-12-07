@@ -24,6 +24,8 @@ jobs:
         run: python -m pip install sympy==1.14.0
       - name: Rebuild the 3D C++/WebAssembly solver from source
         run: sh dns/build-wasm-cell3d.sh faraday_cell3d.wasm
+      - name: Full nonlinear 3D solver, pointwise boundary curvature and energy identities
+        run: node dns/check-cell3d.mjs
       - name: Verify JavaScript and WebAssembly numerical parity
         run: node dns/check-cell3d-wasm.mjs
       - name: Surface-pressure boundary checks
