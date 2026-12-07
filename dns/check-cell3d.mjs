@@ -1748,17 +1748,16 @@ section('7b. the curvature of a plane is zero, and what is left of it is dtheta^
   }
 }
 
-section('7c. the curvature is the derivative of the area, not a discretised formula');
-/* The design, asserted rather than described. If kappa is the variational derivative of
- * the discrete area then
+section('7c. the variational capillary load is the derivative of the area');
+/* The conservative capillary load is the variational derivative of the discrete area:
  *
- *     dA/d(eps) along delta  =  -sum_cells (rc drc dtheta) kappa delta
+ *     dA/d(eps) along delta = -sum_cells (rc drc dtheta) curvatureLoad delta
  *
- * and the left side can be measured without the operator at all, from two evaluations
- * of the area. A central difference has its own O(eps^2) truncation, so the residual is
- * not asserted against a bound -- it is required to FALL AS eps^2, which a wrong
- * derivative could not do because it would sit at its own O(1) offset. Both contact
- * conditions, because the rim face's slope depends on eta under one and not the other. */
+ * It is intentionally distinct from curvature(), which returns the strong pointwise
+ * geometric curvature and uses a high-order wall reconstruction for a pinned contact
+ * line. surfacePressure consumes curvatureLoad, not the reconstructed diagnostic, so
+ * the capillary work remains exactly paired with surfaceArea. The central-difference
+ * residual below must fall as eps^2 on both contact branches. */
 for (const contact of ['free', 'pinned']){
   const R = 12.125e-3;
   const S = new FaradayCell3D({ nr: 12, nth: 16, nz: 6, ...CELL, R, h: 2*R, contact });
@@ -1773,7 +1772,7 @@ for (const contact of ['free', 'pinned']){
     }
   S.eta.set(base); S.refreshMetric();
   const kap = new Float64Array(S.NE);
-  S.curvature(kap);
+  S.curvatureLoad(kap);
   let predicted = 0;
   for (let i = 0; i < S.nr; i++)
     for (let k = 0; k < S.nth; k++)
@@ -1802,32 +1801,19 @@ for (const contact of ['free', 'pinned']){
 }
 
 section('7d. the two contact conditions, and what the rim costs');
-/* 7a and 7b excluded the rim because their probes satisfied neither condition. These
- * probes satisfy one each, so the rim is what this gate is about. Both are axisymmetric,
- * where the mean curvature has the closed form
+/* Both surfaces satisfy their own contact condition and have nonlinear slopes:
  *
- *     kappa = eta'' / (1 + eta'^2)^{3/2}  +  eta' / (r sqrt(1 + eta'^2))
+ *     free    eta = A(1 - x^2)^2: eta'(R)=0
+ *     pinned  eta = A(1 - x^2):   eta(R)=0
  *
- * and both carry slopes of order one, so the nonlinear denominators are doing work.
- *
- *     free    eta = A(1 - x^2)^2,  x = r/R:  eta'(R) = 0, as a free contact line needs
- *     pinned  eta = A(1 - x^2):              eta(R) = 0, as a pinned one needs
- *
- * AWAY FROM THE RIM BOTH ARE SECOND ORDER. AT THE RIM NEITHER IS, AND THAT IS ASSERTED AS
- * A BOUND RATHER THAN AS A RATE, because it is not a rate: building the curvature as the
- * derivative of a LOCAL area functional ties the slope and the weights together -- the
- * face-area weighting is exactly what makes the derivative a divergence -- and the rim
- * face has only the cell inside it to take its coefficient from. The free case shows the
- * cause is not the slope: its rim slope is exactly right, zero being the condition
- * itself, and its rim row is first order anyway. Three ways of making the pinned rim
- * second order were tried and all three made it far worse; the solver's own comment
- * records the four sets of numbers.
- *
- * So what is claimed is what is true: second order outside the outermost two rows, and
- * inside them an error of a couple of per cent that does not converge. It is confined to
- * two annuli, it is the same order of accuracy as the contact-line model itself, and the
- * energy identity of 7c is exact regardless of it -- which is why the trade was taken
- * this way round rather than giving up the identity. */
+ * The free branch retains the variational pointwise boundary value. At a pinned rim,
+ * curvature() replaces the last four rows with a degree-four radial Lagrange
+ * reconstruction through those cell centres and the exact wall value. The reconstruction
+ * supplies eta_r and eta_rr; centred periodic differences supply theta derivatives.
+ * The independent analytic curvature below checks the recovered pointwise value, while
+ * section 7c separately checks that the pressure solver's weak capillary load remains the
+ * exact derivative of the discrete area. */
+
 for (const [contact, A, tag] of [['free', 0.5, '(1-x^2)^2'], ['pinned', 0.4, '(1-x^2)']]){
   const R = 12.125e-3, DEEP = { ...CELL, R, h: 2*R, contact };
   const shape = contact === 'free'
@@ -1876,11 +1862,13 @@ for (const [contact, A, tag] of [['free', 0.5, '(1-x^2)^2'], ['pinned', 0.4, '(1
      + `inside r/R = 0.9`,
      `${a.rms.toExponential(3)} -> ${b.rms.toExponential(3)} -> ${c.rms.toExponential(3)} `
      + `relative, orders ${o1.toFixed(3)}, ${o2.toFixed(3)}`);
-  ok(Math.max(a.edge, b.edge, c.edge) < 0.09,
-     `${contact}: and in the rows near the rim it stays within nine per cent without `
-     + `converging, which is what a local area functional costs at its one one-sided face`,
+  const edgeLimit = contact === 'pinned' ? 1e-7 : 0.09;
+  ok(Math.max(a.edge, b.edge, c.edge) < edgeLimit,
+     contact === 'pinned'
+       ? 'pinned: the strong curvature reconstruction resolves the boundary rows'
+       : 'free: the one-sided variational boundary value stays within its measured nine per cent bound',
      `worst ${a.edge.toExponential(3)}, ${b.edge.toExponential(3)}, `
-     + `${c.edge.toExponential(3)} relative`);
+     + `${c.edge.toExponential(3)} relative (limit ${edgeLimit})`);
 }
 
 /* ── 8. the free surface: its normal ─────────────────────────────────────── */
