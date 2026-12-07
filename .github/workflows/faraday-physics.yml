@@ -23,7 +23,7 @@ jobs:
       - name: Install exact symbolic-check dependency
         run: python -m pip install sympy==1.14.0
       - name: Rebuild the 3D C++/WebAssembly solver from source
-        run: sh dns/build-wasm-cell3d.sh dns/faraday_cell3d.wasm
+        run: sh dns/build-wasm-cell3d.sh faraday_cell3d.wasm
       - name: Verify JavaScript and WebAssembly numerical parity
         run: node dns/check-cell3d-wasm.mjs
       - name: Surface-pressure boundary checks
