@@ -1893,19 +1893,21 @@ void cell3d_advectRows(int i0, int i1){ cell3d_advectTransportRows(i0, i1); cell
  * radial weights].
  *
  * The axis needs no condition: its face area rf[0] is exactly zero, so the area
- * functional weights that slope by nothing. The rim needs one, and which one is
- * the contact condition.
+ * functional weights that slope by nothing. Away from a pinned rim the radial
+ * weights are the faces' own areas.
  *
- * The weights are the faces' own areas, which is second order because the two
- * faces bracket the centre symmetrically, and it is that weighting which makes the
- * curvature's radial face coefficient come out as the width-weighted mean of
- * 1/sqrt(1 + |grad eta|^2). The pinned rim is the exception: a two-point
- * difference against the wall value is the exact slope at the midpoint of rc[nr-1]
- * and R, which sits at rc + drc/4, while the inner face's slope is at rc - drc/2,
- * so the weights that centre the estimate on rc are exactly one third and two
- * thirds on any grid. Weighting by face area instead put the estimate a quarter of
- * a cell off centre: rows nr-1 and nr-2 sat at 1.3% and 0.7% and did not converge
- * while every interior row ran at second order. */
+ * At the pinned rim, the inner slope is a secant between the last two cell
+ * centres, and the outer slope is a secant from the last centre to the fixed wall.
+ * Their sample locations are rc - drf[nr-1]/2 and rc + drf[nr]/2. On this graded
+ * grid those offsets are not generally in a 2:1 ratio, so fixed one-third/two-thirds
+ * weights are not correct either. Linear interpolation to rc gives
+ *
+ *   inner weight = drf[nr]   / (drf[nr-1] + drf[nr])
+ *   outer weight = drf[nr-1] / (drf[nr-1] + drf[nr]).
+ *
+ * The weighted first moment about rc is exactly zero. Curvature scatters the
+ * derivative through these same weights, preserving the exact variational
+ * derivative of the discrete area while removing the O(dr) rim-centering error. */
 static void etaSlopes(int i, int k, double* out){
   const int e = ie(i, k);
   const int pinnedRim = (i == nr - 1 && pinned) ? 1 : 0;
@@ -1915,8 +1917,14 @@ static void etaSlopes(int i, int k, double* out){
   else out[1] = (0.0 - eta[e])/drf[nr];
   out[2] = (eta[e] - eta[ie(i, k-1)])/dth;
   out[3] = (eta[ie(i, k+1)] - eta[e])/dth;
-  const double wsum = rf[i] + rf[i+1];
-  out[4] = rf[i]/wsum; out[5] = rf[i+1]/wsum;
+  if (pinnedRim){
+    const double dsum = drf[nr - 1] + drf[nr];
+    out[4] = drf[nr]/dsum;
+    out[5] = drf[nr - 1]/dsum;
+  } else {
+    const double wsum = rf[i] + rf[i+1];
+    out[4] = rf[i]/wsum; out[5] = rf[i+1]/wsum;
+  }
 }
 
 /* 1 + |grad eta|^2 at a cell centre, written out rather than as
