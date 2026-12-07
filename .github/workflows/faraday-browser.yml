@@ -49,7 +49,7 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright@1.56.1
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: Rebuild the 3D C++/WebAssembly solver from source
-        run: sh dns/build-wasm-cell3d.sh dns/faraday_cell3d.wasm
+        run: sh dns/build-wasm-cell3d.sh faraday_cell3d.wasm
       - name: Verify JavaScript and WebAssembly numerical parity
         run: node dns/check-cell3d-wasm.mjs
       - run: node faraday/build-zip.mjs
