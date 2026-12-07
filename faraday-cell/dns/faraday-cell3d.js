@@ -15,6 +15,35 @@ function requireFinite(v, name){
 
 const TH_NODE = new Int8Array([-2, -1, 1, 2]);
 
+/* Derivatives of the Lagrange interpolant through nodes, evaluated at x.
+   The same loop and summation order is used in faraday_cell3d.cpp. */
+function lagrangeDerivativeWeights(nodes, x, order){
+  const n = nodes.length, weights = new Float64Array(n);
+  if (order !== 1 && order !== 2) throw new RangeError('Lagrange derivative order must be 1 or 2.');
+  for (let j = 0; j < n; j++){
+    let den = 1;
+    for (let m = 0; m < n; m++) if (m !== j) den *= nodes[j] - nodes[m];
+    let num = 0;
+    if (order === 1){
+      for (let ell = 0; ell < n; ell++) if (ell !== j){
+        let p = 1;
+        for (let q = 0; q < n; q++) if (q !== j && q !== ell) p *= x - nodes[q];
+        num += p;
+      }
+    } else {
+      for (let ell = 0; ell < n; ell++) if (ell !== j)
+        for (let m = ell + 1; m < n; m++) if (m !== j){
+          let p = 1;
+          for (let q = 0; q < n; q++)
+            if (q !== j && q !== ell && q !== m) p *= x - nodes[q];
+          num += 2*p;
+        }
+    }
+    weights[j] = num/den;
+  }
+  return weights;
+}
+
 function polyDerivAt(xs, ys, n, x){
   let d = 0;
   for (let j = 0; j < n; j++){
@@ -1659,7 +1688,8 @@ class FaradayCell3D {
     out[2] = (eta[e] - eta[this.ie(i, k-1)])/this.dth;
     out[3] = (eta[this.ie(i, k+1)] - eta[e])/this.dth;
 
-    const w = rf[i] + rf[i+1]; out[4] = rf[i]/w; out[5] = rf[i+1]/w;
+    const w = rf[i] + rf[i+1];
+    out[4] = rf[i]/w; out[5] = rf[i+1]/w;
     return out;
   }
 
@@ -1789,7 +1819,7 @@ class FaradayCell3D {
     return dA;
   }
 
-  curvature(out){
+  curvatureLoad(out){
     const nr = this.nr, nth = this.nth, dth = this.dth;
     const rf = this.rf, rc = this.rc, drc = this.drc, drf = this.drf;
     const free = this.contact === 'free';
@@ -1828,6 +1858,55 @@ class FaradayCell3D {
     return out;
   }
 
+  /* Pointwise mean curvature at the pinned rim. The variational derivative above is
+     retained separately as curvatureLoad(): it is the exact discrete capillary load
+     for surfaceArea(), and the pressure solver must use that load to preserve the
+     discrete work identity. This strong-form recovery uses the four nearest radial
+     cell-centre elevations plus the exact pinned value eta(R)=0. A quartic Lagrange
+     interpolant supplies eta_r, eta_rr and eta_rtheta on the final four rows; centred
+     periodic differences supply the theta derivatives. Both are the same continuum
+     curvature, but only curvatureLoad is the gradient of the chosen discrete area. */
+  curvature(out){
+    this.curvatureLoad(out);
+    if (this.contact !== 'pinned') return out;
+    const nr = this.nr, nth = this.nth, dth = this.dth;
+    const rc = this.rc, eta = this.eta;
+    const nodes = new Float64Array(5);
+    for (let m = 0; m < 4; m++) nodes[m] = rc[nr - 4 + m];
+    nodes[4] = this.R;
+    const d1 = new Array(4), d2 = new Array(4);
+    for (let j = 0; j < 4; j++){
+      const x = rc[nr - 4 + j];
+      d1[j] = lagrangeDerivativeWeights(nodes, x, 1);
+      d2[j] = lagrangeDerivativeWeights(nodes, x, 2);
+    }
+    const inv2dth = 1/(2*dth), invDth2 = 1/(dth*dth);
+    for (let j = 0; j < 4; j++){
+      const i = nr - 4 + j, r = rc[i], w1 = d1[j], w2 = d2[j];
+      for (let k = 0; k < nth; k++){
+        const e = this.ie(i, k), km = this.kw(k - 1), kp = this.kw(k + 1);
+        const etaTheta = (eta[this.ie(i, kp)] - eta[this.ie(i, km)])*inv2dth;
+        const etaThetaTheta = (eta[this.ie(i, kp)] - 2*eta[e] + eta[this.ie(i, km)])*invDth2;
+        let etaR = 0, etaRR = 0, etaRTheta = 0;
+        for (let m = 0; m < 4; m++){
+          const row = nr - 4 + m, em = this.ie(row, k);
+          const et = (eta[this.ie(row, kp)] - eta[this.ie(row, km)])*inv2dth;
+          etaR += w1[m]*eta[em];
+          etaRR += w2[m]*eta[em];
+          etaRTheta += w1[m]*et;
+        }
+        const thetaSlope = etaTheta/r;
+        const mixed = etaRTheta/r - etaTheta/(r*r);
+        const den = 1 + etaR*etaR + thetaSlope*thetaSlope;
+        const num = (1 + thetaSlope*thetaSlope)*etaRR
+                  - 2*etaR*thetaSlope*mixed
+                  + (1 + etaR*etaR)*(etaR/r + etaThetaTheta/(r*r));
+        out[e] = num/(den*Math.sqrt(den));
+      }
+    }
+    return out;
+  }
+
   omegaFromW(){
     for (let i = 0; i < this.nr; i++)
       for (let k = 0; k < this.nth; k++)
@@ -1849,7 +1928,7 @@ class FaradayCell3D {
 
   surfacePressure(out){
     const rho = this.rho, g = this.gravity();
-    this.curvature(this._kap);
+    this.curvatureLoad(this._kap);
     for (let i = 0; i < this.nr; i++)
       for (let k = 0; k < this.nth; k++){
         const e = this.ie(i, k);

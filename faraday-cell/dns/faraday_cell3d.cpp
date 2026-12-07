@@ -1887,25 +1887,13 @@ void cell3d_advectRows(int i0, int i1){ cell3d_advectTransportRows(i0, i1); cell
 
 /* ---- the free surface's slopes, metric, area and curvature ------------- */
 
-/* The four face slopes of eta around one cell, written ONCE because the curvature
- * is the exact adjoint of exactly these and the two must not be able to drift
- * apart. Filled as [inner r, outer r, lower theta, upper theta, then the two
- * radial weights].
- *
- * The axis needs no condition: its face area rf[0] is exactly zero, so the area
- * functional weights that slope by nothing. The rim needs one, and which one is
- * the contact condition.
- *
- * The weights are the faces' own areas, which is second order because the two
- * faces bracket the centre symmetrically, and it is that weighting which makes the
- * curvature's radial face coefficient come out as the width-weighted mean of
- * 1/sqrt(1 + |grad eta|^2). The pinned rim is the exception: a two-point
- * difference against the wall value is the exact slope at the midpoint of rc[nr-1]
- * and R, which sits at rc + drc/4, while the inner face's slope is at rc - drc/2,
- * so the weights that centre the estimate on rc are exactly one third and two
- * thirds on any grid. Weighting by face area instead put the estimate a quarter of
- * a cell off centre: rows nr-1 and nr-2 sat at 1.3% and 0.7% and did not converge
- * while every interior row ran at second order. */
+/* The four face slopes of eta around one cell, written ONCE because the area
+ * functional and its variational derivative must use exactly the same stencil.
+ * Filled as [inner r, outer r, lower theta, upper theta, then the two radial
+ * weights]. The radial weights are the physical face areas: rf[i] and rf[i+1].
+ * In particular, rf[0] is zero at the axis, so no axis slope condition is needed.
+ * Keeping these area weights at the pinned rim is load-bearing for the discrete
+ * work identity; pointwise rim curvature is recovered separately below. */
 static void etaSlopes(int i, int k, double* out){
   const int e = ie(i, k);
   const int pinnedRim = (i == nr - 1 && pinned) ? 1 : 0;
@@ -1980,7 +1968,7 @@ double cell3d_surfaceExcessArea(){
    between kinetic and surface energy is an identity in floating point rather than
    a tolerance. Written as a scatter, in the same accumulate-then-divide shape the
    gradient uses, because that is what makes it the exact adjoint of the slopes. */
-void cell3d_curvature(double* out){
+static void cell3d_curvatureLoad(double* out){
   for (int c = 0; c < NE; c++) out[c] = 0.0;
   double sl[6];
   for (int i = 0; i < nr; i++)
@@ -2013,6 +2001,75 @@ void cell3d_curvature(double* out){
   }
 }
 
+/* The strong pointwise curvature at a pinned wall is recovered independently of the
+   weak variational capillary load. Four cell-centre elevations plus eta(R)=0 define
+   a quartic radial interpolant. Its radial derivatives and mixed derivative are
+   combined with centred periodic theta derivatives to evaluate
+     div(grad eta / sqrt(1 + |grad eta|^2)).
+   This avoids a one-sided O(dr) boundary value in the reported curvature while
+   cell3d_curvatureLoad remains the exact derivative of cell3d_surfaceArea(). */
+static void lagrangeDerivativeWeights(const double* nodes, double x, int order, double* out){
+  for (int j = 0; j < 5; j++){
+    double den = 1.0;
+    for (int m = 0; m < 5; m++) if (m != j) den *= nodes[j] - nodes[m];
+    double num = 0.0;
+    if (order == 1){
+      for (int ell = 0; ell < 5; ell++) if (ell != j){
+        double p = 1.0;
+        for (int q = 0; q < 5; q++) if (q != j && q != ell) p *= x - nodes[q];
+        num += p;
+      }
+    } else {
+      for (int ell = 0; ell < 5; ell++) if (ell != j)
+        for (int m = ell + 1; m < 5; m++) if (m != j){
+          double p = 1.0;
+          for (int q = 0; q < 5; q++)
+            if (q != j && q != ell && q != m) p *= x - nodes[q];
+          num += 2.0*p;
+        }
+    }
+    out[j] = num/den;
+  }
+}
+
+void cell3d_curvature(double* out){
+  cell3d_curvatureLoad(out);
+  if (!pinned) return;
+  double nodes[5], d1[4][5], d2[4][5];
+  for (int m = 0; m < 4; m++) nodes[m] = rc[nr - 4 + m];
+  nodes[4] = R;
+  for (int j = 0; j < 4; j++){
+    const double x = rc[nr - 4 + j];
+    lagrangeDerivativeWeights(nodes, x, 1, d1[j]);
+    lagrangeDerivativeWeights(nodes, x, 2, d2[j]);
+  }
+  const double inv2dth = 1.0/(2.0*dth), invDth2 = 1.0/(dth*dth);
+  for (int j = 0; j < 4; j++){
+    const int i = nr - 4 + j;
+    const double r = rc[i];
+    for (int k = 0; k < nth; k++){
+      const int e = ie(i, k), km = kw(k - 1), kp = kw(k + 1);
+      const double etaTheta = (eta[ie(i, kp)] - eta[ie(i, km)])*inv2dth;
+      const double etaThetaTheta = (eta[ie(i, kp)] - 2.0*eta[e] + eta[ie(i, km)])*invDth2;
+      double etaR = 0.0, etaRR = 0.0, etaRTheta = 0.0;
+      for (int m = 0; m < 4; m++){
+        const int row = nr - 4 + m, em = ie(row, k);
+        const double et = (eta[ie(row, kp)] - eta[ie(row, km)])*inv2dth;
+        etaR += d1[j][m]*eta[em];
+        etaRR += d2[j][m]*eta[em];
+        etaRTheta += d1[j][m]*et;
+      }
+      const double thetaSlope = etaTheta/r;
+      const double mixed = etaRTheta/r - etaTheta/(r*r);
+      const double den = 1.0 + etaR*etaR + thetaSlope*thetaSlope;
+      const double num = (1.0 + thetaSlope*thetaSlope)*etaRR
+                       - 2.0*etaR*thetaSlope*mixed
+                       + (1.0 + etaR*etaR)*(etaR/r + etaThetaTheta/(r*r));
+      out[e] = num/(den*__builtin_sqrt(den));
+    }
+  }
+}
+
 /* ---- the free surface's pressure, and the step ------------------------- */
 
 /* The effective gravity g + a cos(omega_d t). The cos is the one transcendental
@@ -2039,7 +2096,7 @@ double cell3d_gravity(){ return gEff; }
 int cell3d_surfacePressure(double* out){
   if (gEff == CELL3D_GRAVITY_UNSET){ lastError = 6; return lastError; }
   const double g = gEff;
-  cell3d_curvature(kap);
+  cell3d_curvatureLoad(kap);
   for (int i = 0; i < nr; i++)
     for (int k = 0; k < nth; k++){
       const int e = ie(i, k);

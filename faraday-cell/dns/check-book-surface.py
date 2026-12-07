@@ -339,7 +339,7 @@ def required_rate(quantity, region, contact):
     if region == "inner":
         return SECOND_ORDER
     if quantity == "kappa":
-        return FIRST_ORDER if contact == "free" else DECREASING
+        return FIRST_ORDER if contact == "free" else SECOND_ORDER
     if quantity == "sr":
         return SECOND_ORDER if contact == "free" else FIRST_ORDER
     return SECOND_ORDER
@@ -415,9 +415,17 @@ def main():
                         "worst_cell_over_rms_exact": [
                             float(Fraction(s["worst"], ONE)) / math.sqrt(midpoint(s["exact2"]) / float(s["area"]))
                             for s in sums]}
-            entry["curvature last row, relative_error"] = [
-                relative_rms(error_sums(grids[(contact, nr)], measured[nr], references[nr], R, "kappa", "curvature", "last row"))
+            last_row_sums = [
+                error_sums(grids[(contact, nr)], measured[nr], references[nr], R, "kappa", "curvature", "last row")
                 for nr, _ in RESOLUTIONS]
+            last_row_rate = FIRST_ORDER if contact == "free" else SECOND_ORDER
+            for coarse, fine, (nr, _) in zip(last_row_sums, last_row_sums[1:], RESOLUTIONS[1:]):
+                require(falls_by(coarse, fine, last_row_rate),
+                        f"{name}, {contact} contact, curvature, last radial row: "
+                        f"halving the cell to nr = {nr} did not meet the "
+                        f"{last_row_rate[0]}/{last_row_rate[1]} squared-error reduction")
+                claims += 1
+            entry["curvature last row, relative_error"] = [relative_rms(s) for s in last_row_sums]
             controls = {
                 "linearised curvature eta_xx + eta_yy": (references, "laplacian"),
                 "curvature of the surface one per cent taller": (references_taller, "curvature"),
