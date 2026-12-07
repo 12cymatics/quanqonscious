@@ -1659,7 +1659,14 @@ class FaradayCell3D {
     out[2] = (eta[e] - eta[this.ie(i, k-1)])/this.dth;
     out[3] = (eta[this.ie(i, k+1)] - eta[e])/this.dth;
 
-    const w = rf[i] + rf[i+1]; out[4] = rf[i]/w; out[5] = rf[i+1]/w;
+    if (pinnedRim){
+      const dsum = drf[nr - 1] + drf[nr];
+      out[4] = drf[nr]/dsum;
+      out[5] = drf[nr - 1]/dsum;
+    } else {
+      const w = rf[i] + rf[i+1];
+      out[4] = rf[i]/w; out[5] = rf[i+1]/w;
+    }
     return out;
   }
 
