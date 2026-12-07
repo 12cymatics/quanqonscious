@@ -1858,42 +1858,41 @@ class FaradayCell3D {
     return out;
   }
 
-  /* Pointwise mean curvature at the pinned rim. The variational derivative above is
-     retained separately as curvatureLoad(): it is the exact discrete capillary load
-     for surfaceArea(), and the pressure solver must use that load to preserve the
-     discrete work identity. This strong-form recovery uses the four nearest radial
-     cell-centre elevations plus the exact pinned value eta(R)=0. A quartic Lagrange
-     interpolant supplies eta_r, eta_rr and eta_rtheta on the final four rows; centred
-     periodic differences supply the theta derivatives. Both are the same continuum
-     curvature, but only curvatureLoad is the gradient of the chosen discrete area. */
+  /* Pointwise mean curvature in the pinned boundary band. The variational derivative
+     above is retained separately as curvatureLoad(): it is the exact discrete capillary
+     load for surfaceArea(), and the pressure solver must use that load to preserve the
+     discrete work identity. This strong-form recovery uses a degree-four radial
+     interpolant on the outer ten per cent of the cell. Interior rows use five adjacent
+     cell centres; the final four rows use the four nearest centres plus the exact pinned
+     wall value eta(R)=0. Centred periodic differences supply the theta derivatives. */
   curvature(out){
     this.curvatureLoad(out);
     if (this.contact !== 'pinned') return out;
-    const nr = this.nr, nth = this.nth, dth = this.dth;
+    const nr = this.nr, nth = this.nth, dth = this.dth, R = this.R;
     const rc = this.rc, eta = this.eta;
-    const nodes = new Float64Array(5);
-    for (let m = 0; m < 4; m++) nodes[m] = rc[nr - 4 + m];
-    nodes[4] = this.R;
-    const d1 = new Array(4), d2 = new Array(4);
-    for (let j = 0; j < 4; j++){
-      const x = rc[nr - 4 + j];
-      d1[j] = lagrangeDerivativeWeights(nodes, x, 1);
-      d2[j] = lagrangeDerivativeWeights(nodes, x, 2);
-    }
     const inv2dth = 1/(2*dth), invDth2 = 1/(dth*dth);
-    for (let j = 0; j < 4; j++){
-      const i = nr - 4 + j, r = rc[i], w1 = d1[j], w2 = d2[j];
+    for (let i = 0; i < nr; i++){
+      const r = rc[i];
+      if (!(r > 0.9*R)) continue;
+      const wallStencil = i >= nr - 4;
+      const start = wallStencil ? nr - 4 : Math.max(0, Math.min(i - 2, nr - 5));
+      const nodes = new Float64Array(5);
+      for (let m = 0; m < 5; m++)
+        nodes[m] = wallStencil && m === 4 ? R : rc[start + m];
+      const d1 = lagrangeDerivativeWeights(nodes, r, 1);
+      const d2 = lagrangeDerivativeWeights(nodes, r, 2);
       for (let k = 0; k < nth; k++){
         const e = this.ie(i, k), km = this.kw(k - 1), kp = this.kw(k + 1);
         const etaTheta = (eta[this.ie(i, kp)] - eta[this.ie(i, km)])*inv2dth;
         const etaThetaTheta = (eta[this.ie(i, kp)] - 2*eta[e] + eta[this.ie(i, km)])*invDth2;
         let etaR = 0, etaRR = 0, etaRTheta = 0;
-        for (let m = 0; m < 4; m++){
-          const row = nr - 4 + m, em = this.ie(row, k);
+        for (let m = 0; m < 5; m++){
+          if (wallStencil && m === 4) continue;
+          const row = start + m, em = this.ie(row, k);
           const et = (eta[this.ie(row, kp)] - eta[this.ie(row, km)])*inv2dth;
-          etaR += w1[m]*eta[em];
-          etaRR += w2[m]*eta[em];
-          etaRTheta += w1[m]*et;
+          etaR += d1[m]*eta[em];
+          etaRR += d2[m]*eta[em];
+          etaRTheta += d1[m]*et;
         }
         const thetaSlope = etaTheta/r;
         const mixed = etaRTheta/r - etaTheta/(r*r);

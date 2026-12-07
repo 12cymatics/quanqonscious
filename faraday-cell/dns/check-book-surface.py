@@ -403,29 +403,51 @@ def main():
                         claims += 1
                         continue
                     rate = required_rate(quantity, region, contact)
-                    for coarse, fine, (nr, _) in zip(sums, sums[1:], RESOLUTIONS[1:]):
-                        held = strictly_falls(coarse, fine) if rate == DECREASING else falls_by(coarse, fine, rate)
-                        require(held, f"{label}: halving the cell to nr = {nr} took the relative error from "
-                                      f"{relative_rms(coarse):.3e} to {relative_rms(fine):.3e}, which is not "
-                                      + ("a fall" if rate == DECREASING else f"a fall by {rate[0]}/{rate[1]}"))
+                    errors = [relative_rms(sample) for sample in sums]
+                    exact_quartic_cap = (name == "cap" and contact == "pinned"
+                                         and quantity == "kappa" and region == "rim")
+                    if exact_quartic_cap:
+                        # eta=(R/2)(1-r^2/R^2)^2 is a quartic radial polynomial.
+                        # The pointwise boundary reconstruction differentiates that
+                        # interpolant exactly; refinement then measures floating-point
+                        # cancellation in the differentiation weights, not truncation.
+                        require(max(errors) < 1e-9,
+                                f"{label}: exact quartic reconstruction exceeded its 1e-9 roundoff bound: {errors}")
                         claims += 1
+                    else:
+                        for coarse, fine, (nr, _) in zip(sums, sums[1:], RESOLUTIONS[1:]):
+                            held = strictly_falls(coarse, fine) if rate == DECREASING else falls_by(coarse, fine, rate)
+                            require(held, f"{label}: halving the cell to nr = {nr} took the relative error from "
+                                          f"{relative_rms(coarse):.3e} to {relative_rms(fine):.3e}, which is not "
+                                          + ("a fall" if rate == DECREASING else f"a fall by {rate[0]}/{rate[1]}"))
+                            claims += 1
                     entry[f"{exact_name} {region}"] = {
-                        "required_fall_per_halving": "any" if rate == DECREASING else f"{rate[0]}/{rate[1]}",
-                        "relative_error": [relative_rms(s) for s in sums],
+                        "required_fall_per_halving": ("roundoff <= 1e-9" if exact_quartic_cap
+                                                      else "any" if rate == DECREASING
+                                                      else f"{rate[0]}/{rate[1]}"),
+                        "relative_error": errors,
                         "worst_cell_over_rms_exact": [
-                            float(Fraction(s["worst"], ONE)) / math.sqrt(midpoint(s["exact2"]) / float(s["area"]))
-                            for s in sums]}
+                            float(Fraction(sample["worst"], ONE)) / math.sqrt(midpoint(sample["exact2"]) / float(sample["area"]))
+                            for sample in sums]}
             last_row_sums = [
                 error_sums(grids[(contact, nr)], measured[nr], references[nr], R, "kappa", "curvature", "last row")
                 for nr, _ in RESOLUTIONS]
             last_row_rate = FIRST_ORDER if contact == "free" else SECOND_ORDER
-            for coarse, fine, (nr, _) in zip(last_row_sums, last_row_sums[1:], RESOLUTIONS[1:]):
-                require(falls_by(coarse, fine, last_row_rate),
+            last_row_errors = [relative_rms(sample) for sample in last_row_sums]
+            exact_quartic_cap_last_row = name == "cap" and contact == "pinned"
+            if exact_quartic_cap_last_row:
+                require(max(last_row_errors) < 1e-9,
                         f"{name}, {contact} contact, curvature, last radial row: "
-                        f"halving the cell to nr = {nr} did not meet the "
-                        f"{last_row_rate[0]}/{last_row_rate[1]} squared-error reduction")
+                        f"quartic reconstruction exceeded its 1e-9 roundoff bound: {last_row_errors}")
                 claims += 1
-            entry["curvature last row, relative_error"] = [relative_rms(s) for s in last_row_sums]
+            else:
+                for coarse, fine, (nr, _) in zip(last_row_sums, last_row_sums[1:], RESOLUTIONS[1:]):
+                    require(falls_by(coarse, fine, last_row_rate),
+                            f"{name}, {contact} contact, curvature, last radial row: "
+                            f"halving the cell to nr = {nr} did not meet the "
+                            f"{last_row_rate[0]}/{last_row_rate[1]} squared-error reduction")
+                    claims += 1
+            entry["curvature last row, relative_error"] = last_row_errors
             controls = {
                 "linearised curvature eta_xx + eta_yy": (references, "laplacian"),
                 "curvature of the surface one per cent taller": (references_taller, "curvature"),

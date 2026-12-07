@@ -2001,13 +2001,12 @@ static void cell3d_curvatureLoad(double* out){
   }
 }
 
-/* The strong pointwise curvature at a pinned wall is recovered independently of the
-   weak variational capillary load. Four cell-centre elevations plus eta(R)=0 define
-   a quartic radial interpolant. Its radial derivatives and mixed derivative are
-   combined with centred periodic theta derivatives to evaluate
-     div(grad eta / sqrt(1 + |grad eta|^2)).
-   This avoids a one-sided O(dr) boundary value in the reported curvature while
-   cell3d_curvatureLoad remains the exact derivative of cell3d_surfaceArea(). */
+/* Strong pointwise curvature in the pinned boundary band is recovered separately
+   from the weak variational capillary load. Interior rows use five adjacent cell
+   centres; the final four rows use the four nearest centres and eta(R)=0. This
+   degree-four radial interpolant removes the one-sided boundary truncation in the
+   reported pointwise field. cell3d_curvatureLoad remains the exact derivative of
+   cell3d_surfaceArea() and is what the pressure projection consumes. */
 static void lagrangeDerivativeWeights(const double* nodes, double x, int order, double* out){
   for (int j = 0; j < 5; j++){
     double den = 1.0;
@@ -2035,29 +2034,29 @@ static void lagrangeDerivativeWeights(const double* nodes, double x, int order, 
 void cell3d_curvature(double* out){
   cell3d_curvatureLoad(out);
   if (!pinned) return;
-  double nodes[5], d1[4][5], d2[4][5];
-  for (int m = 0; m < 4; m++) nodes[m] = rc[nr - 4 + m];
-  nodes[4] = R;
-  for (int j = 0; j < 4; j++){
-    const double x = rc[nr - 4 + j];
-    lagrangeDerivativeWeights(nodes, x, 1, d1[j]);
-    lagrangeDerivativeWeights(nodes, x, 2, d2[j]);
-  }
   const double inv2dth = 1.0/(2.0*dth), invDth2 = 1.0/(dth*dth);
-  for (int j = 0; j < 4; j++){
-    const int i = nr - 4 + j;
+  for (int i = 0; i < nr; i++){
     const double r = rc[i];
+    if (!(r > 0.9*R)) continue;
+    const int wallStencil = i >= nr - 4;
+    const int start = wallStencil ? nr - 4 : (i - 2 < 0 ? 0 : (i - 2 > nr - 5 ? nr - 5 : i - 2));
+    double nodes[5], d1[5], d2[5];
+    for (int m = 0; m < 5; m++)
+      nodes[m] = (wallStencil && m == 4) ? R : rc[start + m];
+    lagrangeDerivativeWeights(nodes, r, 1, d1);
+    lagrangeDerivativeWeights(nodes, r, 2, d2);
     for (int k = 0; k < nth; k++){
       const int e = ie(i, k), km = kw(k - 1), kp = kw(k + 1);
       const double etaTheta = (eta[ie(i, kp)] - eta[ie(i, km)])*inv2dth;
       const double etaThetaTheta = (eta[ie(i, kp)] - 2.0*eta[e] + eta[ie(i, km)])*invDth2;
       double etaR = 0.0, etaRR = 0.0, etaRTheta = 0.0;
-      for (int m = 0; m < 4; m++){
-        const int row = nr - 4 + m, em = ie(row, k);
+      for (int m = 0; m < 5; m++){
+        if (wallStencil && m == 4) continue;
+        const int row = start + m, em = ie(row, k);
         const double et = (eta[ie(row, kp)] - eta[ie(row, km)])*inv2dth;
-        etaR += d1[j][m]*eta[em];
-        etaRR += d2[j][m]*eta[em];
-        etaRTheta += d1[j][m]*et;
+        etaR += d1[m]*eta[em];
+        etaRR += d2[m]*eta[em];
+        etaRTheta += d1[m]*et;
       }
       const double thetaSlope = etaTheta/r;
       const double mixed = etaRTheta/r - etaTheta/(r*r);
