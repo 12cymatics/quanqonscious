@@ -1876,7 +1876,6 @@ class FaradayCell3D {
       if (!(r > 0.9*R)) continue;
       const wallStencil = i >= nr - 4;
       const start = wallStencil ? nr - 4 : Math.max(0, Math.min(i - 2, nr - 5));
-      const target = i - start;
       const nodes = new Float64Array(5);
       for (let m = 0; m < 5; m++)
         nodes[m] = wallStencil && m === 4 ? R : rc[start + m];
