@@ -6,7 +6,7 @@ on:
     paths: ['dns/**', 'faraday/**', 'faraday-cell/**', 'faraday-cell.zip', 'boundary/**', 'fsi/**', 'cymatic.html', 'vedic_book.py', 'package.json', 'package-lock.json', '.github/workflows/faraday-physics.yml']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   calculations:
     name: Calculations in ${{ matrix.tree }}
@@ -79,6 +79,19 @@ jobs:
           if(failed.length)throw new Error(JSON.stringify(failed,null,2));
           console.log(`${selected.length} calculation suites executed`);
           JS
+      - name: Rebuild and publish the standalone Faraday app
+        if: matrix.tree == '.'
+        run: |
+          node faraday/build-zip.mjs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add faraday-cell faraday-cell.zip
+          if ! git diff --cached --quiet; then
+            git commit -m "Build updated Faraday standalone app"
+            git push origin HEAD
+          else
+            echo "Standalone package already matches the repaired source."
+          fi
       - name: Verify packaged copies and archive
         if: always() && matrix.tree == '.'
         run: |
