@@ -31,56 +31,57 @@ const k=requireFinitePositive(o.k,"k"),R=requireFinitePositive(o.R,"R"),h=requir
 const g=o.g===undefined?CELL3D_G0:requireFinite(o.g,"g");if(g<0)throw new RangeError("g must be non-negative.");
 const accel=o.accel===undefined?0:requireFinite(o.accel,"accel"),omegaResponse=requireFinitePositive(o.omegaResponse,"omegaResponse"),omegaDrive=requireFinitePositive(o.omegaDrive,"omegaDrive"),contact=o.contact===undefined?"free":o.contact;
 if(typeof o.besselJ!=="function")throw new TypeError("suggestCell3DGrid requires the Bessel J function supplied by faraday/kernel.js.");
-const errTol=o.errTol===undefined?.01:requireFinitePositive(o.errTol,"errTol"),layerCells=o.layerCells===undefined?2:requireFinitePositive(o.layerCells,"layerCells");
-const maxCells=o.maxCells===undefined?CELL3D_MAX_CELLS:requireFinitePositive(o.maxCells,"maxCells");
+const errTol=o.errTol===undefined?.01:requireFinitePositive(o.errTol,"errTol"),layerCells=o.layerCells===undefined?2:requireFinitePositive(o.layerCells,"layerCells"),maxCells=o.maxCells===undefined?CELL3D_MAX_CELLS:requireFinitePositive(o.maxCells,"maxCells");
 const delta=Math.sqrt(2*nu/omegaResponse),period=2*Math.PI/omegaDrive,zMin=CELL3D_SIZE_NZ[0],rGrade="two-sided";
 const tried=[];let best=null,closest=null;
-const consider=(nr,rStretch)=>{
+const firstNth=Math.max(16,2*m+2),maxNthFactor=16*(m+1);
+for(const nr of CELL3D_SIZE_NR){
+if(nr*16*zMin>maxCells)break;
+let bestAtNr=null;
+const radialStretches=CELL3D_SIZE_RSTRETCH.slice();
+const stronger=cell3dRimStretch(nr,R,delta,layerCells,2.3,rGrade);
+if(stronger!==null&&!radialStretches.includes(stronger))radialStretches.push(stronger);
+radialStretches.sort((a,b)=>a-b);
+for(const rStretch of radialStretches){
+const rf=cell3dRadialFaces(nr,R,rStretch,rGrade),rc0=.5*(rf[0]+rf[1]),rimWidth=rf[nr]-rf[nr-1],axisWidth=rf[1]-rf[0];
+const radialLayer=delta/rimWidth;
+if(radialLayer<layerCells){
+tried.push({nr:nr,nth:null,rStretch:rStretch,rGrade:rGrade,err:Infinity,surfaceOk:false,layersOk:false,reason:"radial boundary layer"});
+continue
+}
+const maxNth=Math.min(Math.floor(maxCells/(nr*zMin)),maxNthFactor);
 let nth=null,err=Infinity,lastErr=Infinity,lastNth=null;
-for(let n=16;nr*n*zMin<=maxCells;n+=2){
+for(let n=firstNth;n<=maxNth;n+=2){
 if(!cell3dTransformFriendly(n))continue;
 const measured=cell3dModeCurvatureError({nr:nr,nth:n,m:m,R:R,k:k,rStretch:rStretch,rGrade:rGrade,contact:contact,besselJ:o.besselJ});
 lastErr=measured;lastNth=n;
 if(measured<=errTol){nth=n;err=measured;break}
 }
 if(nth===null){
-const rec={nr:nr,nth:lastNth,rStretch:rStretch,rGrade:rGrade,err:lastErr,surfaceOk:false,layersOk:false};
+const rec={nr:nr,nth:lastNth,rStretch:rStretch,rGrade:rGrade,err:lastErr,surfaceOk:false,layersOk:false,reason:"full surface curvature"};
 tried.push(rec);
 if(!closest||(!closest.surfaceOk&&rec.err<closest.err))closest=rec;
-return
+continue
 }
-const rf=cell3dRadialFaces(nr,R,rStretch,rGrade),rc0=.5*(rf[0]+rf[1]);
-let drMin=Infinity,rimWidth=Infinity;
-for(let i=0;i<nr;i++){const width=rf[i+1]-rf[i];drMin=Math.min(drMin,width);if(i===nr-1)rimWidth=width}
+const drMin=(()=>{let v=Infinity;for(let i=0;i<nr;i++)v=Math.min(v,rf[i+1]-rf[i]);return v})();
 for(const nz of CELL3D_SIZE_NZ){
 if(nr*nth*nz>maxCells)break;
-const sf=GRADE.gradeBothEnds(nz,1,2.2);
 for(const zStretch of CELL3D_SIZE_ZSTRETCH){
-const zf=zStretch===2.2?sf:GRADE.gradeBothEnds(nz,1,zStretch);
-const dsc=new Float64Array(nz);
+const zf=GRADE.gradeBothEnds(nz,1,zStretch),dsc=new Float64Array(nz);
 let dzMin=Infinity;
 for(let j=0;j<nz;j++){dsc[j]=zf[j+1]-zf[j];dzMin=Math.min(dzMin,h*dsc[j])}
-const layers={floor:delta/(h*dsc[0]),surface:delta/(h*dsc[nz-1]),rim:delta/rimWidth,axis:delta/(rf[1]-rf[0])};
+const layers={floor:delta/(h*dsc[0]),surface:delta/(h*dsc[nz-1]),rim:delta/rimWidth,axis:delta/axisWidth};
 const thinnest=Math.min(layers.floor,layers.surface,layers.rim);
 const L=cell3dGridLimits(drMin,dzMin,h,rc0,nth,2*Math.PI/nth,g,accel,gamma,rho,nu);
 const dt=.4*Math.min(L.capillary,L.viscous,L.gravity),cells=nr*nth*nz,stepsPerPeriod=period/dt;
 const rec={nr:nr,nth:nth,nz:nz,rStretch:rStretch,rGrade:rGrade,zStretch:zStretch,err:err,layers:layers,thinnest:thinnest,layersOk:thinnest>=layerCells,surfaceOk:true,dt:dt,cells:cells,stepsPerPeriod:stepsPerPeriod,work:cells*stepsPerPeriod};
 tried.push(rec);
-if(rec.layersOk&&(!best||rec.work<best.work))best=rec;
+if(rec.layersOk&&(!bestAtNr||rec.work<bestAtNr.work))bestAtNr=rec;
 if(!closest||(!closest.surfaceOk)||(closest.surfaceOk&&!closest.layersOk&&rec.thinnest>closest.thinnest))closest=rec;
 }
 }
-};
-for(const nr of CELL3D_SIZE_NR){
-if(nr*16*zMin>maxCells)break;
-for(const rStretch of CELL3D_SIZE_RSTRETCH)consider(nr,rStretch);
 }
-if(!best){
-for(const nr of CELL3D_SIZE_NR){
-if(nr*16*zMin>maxCells)break;
-const rStretch=cell3dRimStretch(nr,R,delta,layerCells,2.3,rGrade);
-if(rStretch!==null)consider(nr,rStretch);
-}
+if(bestAtNr){best=bestAtNr;break}
 }
 if(best)return Object.assign({},best,{errTol:errTol,layerCells:layerCells,maxCells:maxCells,delta:delta,tried:tried});
 return{unreachable:true,errTol:errTol,layerCells:layerCells,maxCells:maxCells,delta:delta,closest:closest,tried:tried}
