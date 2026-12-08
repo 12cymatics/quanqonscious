@@ -131,6 +131,6 @@ if(!inputError&&!pending){try{updateResolution(readConfiguration())}catch(error)
 requestAnimationFrame(refresh);
 }
 window.addEventListener('pagehide',()=>{disposed=true;clearTimeout(timer)},{once:true});
-try{thermalUpdate();const configuration=readConfiguration();synchronizeLegacy(configuration);lastPhysicalKey=JSON.stringify(configuration);resolutionKey=null;problemKey=null;recompute();updateReadouts(configuration);displayChange();selectView('top');globalThis.FARADAY_BASIN_CONTROLS_READY=true;requestAnimationFrame(refresh)}catch(error){reportInput(error);FARADAY_STARTUP.fail(error)}
+try{for(const id of gridIds)byId(id).disabled=byId('basin-grid-preset').value==='auto';thermalUpdate();const configuration=readConfiguration();synchronizeLegacy(configuration);lastPhysicalKey=JSON.stringify(configuration);resolutionKey=null;problemKey=null;recompute();updateReadouts(configuration);displayChange();selectView('top');globalThis.FARADAY_BASIN_CONTROLS_READY=true;requestAnimationFrame(refresh)}catch(error){reportInput(error);FARADAY_STARTUP.fail(error)}
 globalThis.FARADAY_BASIN=Object.freeze({readConfiguration,waterProperties,applyConfiguration,selectView,status:()=>({runningIntent,pending,inputError,view,physical:CELL3D.clocks()}),provenance:{siteCommit:'dca62dc0e6890d4e0da8d80046dad5535bd4dd76',appearanceSource:'Cymatica stone basin',solver:'current 29-method nonlinear liquid solver'}});
 })();
