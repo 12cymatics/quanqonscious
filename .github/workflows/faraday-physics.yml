@@ -93,7 +93,7 @@ jobs:
           console.log(`${selected.length} calculation suites executed`);
           JS
       - name: Rebuild and publish the standalone Faraday app
-        if: always() && matrix.tree == '.'
+        if: matrix.tree == '.'
         run: |
           node faraday/build-zip.mjs
           git config user.name "github-actions[bot]"
@@ -101,7 +101,10 @@ jobs:
           git add faraday-cell faraday-cell.zip
           if ! git diff --cached --quiet; then
             git commit -m "Build updated Faraday standalone app"
-            git push origin HEAD
+            branch="$(git branch --show-current)"
+            git fetch origin "$branch"
+            git rebase "origin/$branch"
+            git push origin "HEAD:$branch"
           else
             echo "Standalone package already matches the repaired source."
           fi
