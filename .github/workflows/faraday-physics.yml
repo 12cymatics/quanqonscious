@@ -49,10 +49,11 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Install archive tools
+      - name: Verify the runner's archive tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y zip unzip
+          command -v zip
+          command -v unzip
+          zip -v | head -n 2
 
       - name: Build the complete simulator folder and ZIP from the same source tree
         run: |
