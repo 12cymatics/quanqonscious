@@ -93,7 +93,7 @@ initialization has no computed integral export.
 The coefficient arithmetic is exact. The fluid state and time stepping use
 binary64 arithmetic and remain a numerical discretization. SHA-256 checks byte
 integrity, not physical correctness. Independent symbolic, numerical, backend,
-worker and browser checks are included in the complete test runner.
+The single browser test is included beside the solver and renderer in the packaged simulator folder.
 
 ## Nonlinear model and corrections
 
@@ -148,7 +148,7 @@ and camera motion do not claim real-time fluid computation.
 | `faraday-cell-standalone.html` | The same self-contained application as index.html. No server, no siblings, nothing fetched. |
 | `cymatic.html` | The same page as it lives in the repository, loading its scripts from `faraday/` and `dns/`. Needs a local server (below). |
 | `dns/run-cell3d.mjs` | The three-dimensional solver in a terminal, no browser: an ASCII plan view of the surface, the energy split, and the clocks. |
-| `run-checks.mjs` | Runs every suite in this directory, in one command. |
+| `dns/check-page.mjs` | The one browser-simulator test, kept beside the simulator sources. |
 | `dns/PLAN-cell3d.md` | The working record: what each stage measured, what is still open, and every expectation measurement has overturned. |
 
 The solvers:
@@ -219,34 +219,29 @@ than approximate. Measured on the container this was built on, best of three: **
 refuses and says so, rather than running the JavaScript under the C++ engine's
 name and reporting a time that means something else.
 
-**The suites.**
+**The one browser test.**
+
+The only test run by the Faraday workflow is `dns/check-page.mjs`. It is in
+the same packaged folder as `cymatic.html`, the worker, renderer, JavaScript
+solver, native C++ source and WebAssembly modules. There is no detached test
+tree or separate simulator build.
+
+The test is **under your control**. Source pushes rebuild and upload the
+complete simulator folder and ZIP without starting the browser test. To run it
+yourself from inside the packaged folder:
 
 ```
-node run-checks.mjs --list      # what there is
-node run-checks.mjs --fast      # partial diagnostics; exit 2 if selected suites pass
-node run-checks.mjs             # everything
+node dns/check-page.mjs
 ```
 
-`dns/check-cell3d.mjs` and `dns/check-cell3d-wasm.mjs` take minutes — the first
-integrates the solver over many grids to measure convergence orders, the second
-rebuilds the C++ and holds it to the JavaScript over a whole drive period — which
-is why `--fast` exists and why those two are the only things it leaves out.
-The runner names those omitted suites and reports an incomplete execution.
-It returns exit code 2 even when all selected suites pass; full verification requires
-running without `--fast`. The full run includes the free-contact wall-kinematics
-check through `dns/check-surface-pressure.mjs --audit-free`.
-`dns/check-page.mjs` drives a real Chrome over
-the DevTools protocol; it **refuses** rather than skipping if it cannot find one,
-and `CHROME=/path/to/chrome` tells it where to look. `faraday/check-clean.mjs` reads
-the comment-free build back with [acorn](https://github.com/acornjs/acorn), a parser
-independent of the one that built it, and likewise refuses without it:
-`npm install --prefix /tmp/tok acorn@8.18.0`, then `ACORN=/tmp/tok/node_modules/acorn`.
+To ask GitHub Actions to run that same test after packaging, open the Faraday
+simulator workflow, choose **Run workflow**, and enable `run_browser_test`.
+Leave it unchecked to build and package without executing the test. The browser
+test uses Chrome/Chromium over the DevTools protocol and refuses to silently
+skip when a browser is unavailable.
 
-`node faraday/build-clean.mjs` followed by a name for the new file writes the single
-file again with code comments removed. Runtime error reasons, warnings, input
-provenance and model limitations remain visible. The token comparison uses the
-original full page, and the browser checks require computed warnings and error
-reasons to remain on screen.
+Other source-level diagnostic files remain alongside the simulator as
+engineering references; the workflow does not launch them as extra suites.
 
 ## Two things to know before you file a bug
 
