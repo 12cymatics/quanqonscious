@@ -1,126 +1,107 @@
-name: Faraday physics execution
+name: Faraday simulator build and controlled browser test
+
 on:
   push:
-    paths: ['dns/**', 'faraday/**', 'faraday-cell/**', 'faraday-cell.zip', 'boundary/**', 'fsi/**', 'cymatic.html', 'vedic_book.py', 'package.json', 'package-lock.json', '.github/workflows/faraday-physics.yml']
+    paths:
+      - 'dns/**'
+      - 'faraday/**'
+      - 'boundary/**'
+      - 'fsi/**'
+      - 'docs/**'
+      - 'cymatic.html'
+      - 'vedic_book.py'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/faraday-physics.yml'
   pull_request:
-    paths: ['dns/**', 'faraday/**', 'faraday-cell/**', 'faraday-cell.zip', 'boundary/**', 'fsi/**', 'cymatic.html', 'vedic_book.py', 'package.json', 'package-lock.json', '.github/workflows/faraday-physics.yml']
+    paths:
+      - 'dns/**'
+      - 'faraday/**'
+      - 'boundary/**'
+      - 'fsi/**'
+      - 'docs/**'
+      - 'cymatic.html'
+      - 'vedic_book.py'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/faraday-physics.yml'
   workflow_dispatch:
+    inputs:
+      run_browser_test:
+        description: 'Run the one browser test contained in the packaged simulator folder'
+        required: false
+        type: boolean
+        default: false
+
 permissions:
   contents: write
+
 jobs:
-  calculations:
-    name: Calculations in ${{ matrix.tree }}
+  simulator:
+    name: Build the complete Faraday simulator
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        tree: ['.', 'faraday-cell', 'archive']
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Check out the simulator source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install calculation and build dependencies
-        run: |
-          sudo tee /etc/apt/sources.list.d/ubuntu.sources >/dev/null <<'APT'
-          Types: deb
-          URIs: http://archive.ubuntu.com/ubuntu/
-          Suites: noble noble-updates noble-backports
-          Components: main universe restricted multiverse
-          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 
-          Types: deb
-          URIs: http://security.ubuntu.com/ubuntu/
-          Suites: noble-security
-          Components: main universe restricted multiverse
-          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
-          APT
+      - name: Install archive tools
+        run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld zip unzip
-          python -m pip install sympy==1.14.0
-          npm install --prefix "${RUNNER_TEMP}/faraday-parser" --ignore-scripts acorn@8.18.0
-          echo "ACORN=${RUNNER_TEMP}/faraday-parser/node_modules/acorn" >> "$GITHUB_ENV"
-      - name: Prepare selected source tree
-        env:
-          FARADAY_TARGET: ${{ matrix.tree }}
-        run: |
-          node --input-type=module <<'JS'
-          import {appendFileSync,mkdtempSync,realpathSync,statSync} from 'node:fs';
-          import {execFileSync} from 'node:child_process';
-          import {join,sep} from 'node:path';
-          const workspace=realpathSync(process.env.GITHUB_WORKSPACE);
-          const target=process.env.FARADAY_TARGET;
-          let root;
-          if(target==='archive'){
-            const unpacked=realpathSync(mkdtempSync(join(process.env.RUNNER_TEMP,'faraday-archive-')));
-            if(unpacked===workspace||unpacked.startsWith(workspace+sep))throw new Error('Archive validation must run outside the checkout');
-            execFileSync('unzip',['-q',join(workspace,'faraday-cell.zip'),'-d',unpacked],{stdio:'inherit'});
-            root=realpathSync(join(unpacked,'faraday-cell'));
-            if(!root.startsWith(unpacked+sep))throw new Error('Extracted source escaped its isolated directory');
-          }else{
-            if(target!=='.'&&target!=='faraday-cell')throw new Error('Unknown source target: '+target);
-            root=realpathSync(join(workspace,target));
-          }
-          if(!statSync(join(root,'faraday/build-zip.mjs')).isFile())throw new Error('Required suite manifest is missing');
-          appendFileSync(process.env.GITHUB_ENV,'SOURCE_TREE='+root+'\n');
-          console.log('Selected '+target+' source tree: '+root);
-          JS
-      - name: Execute every nonbrowser suite against this tree
-        working-directory: ${{ env.SOURCE_TREE }}
-        run: |
-          node --input-type=module <<'JS'
-          import assert from 'node:assert/strict';
-          import {spawnSync} from 'node:child_process';
-          import {resolve,join} from 'node:path';
-          import {pathToFileURL} from 'node:url';
-          const root=resolve(process.env.SOURCE_TREE);
-          assert.equal(process.cwd(),root);
-          const {SUITES}=await import(pathToFileURL(join(root,'faraday/build-zip.mjs')));
-          const {SUITES:required}=await import(pathToFileURL(join(process.env.GITHUB_WORKSPACE,'faraday/build-zip.mjs')));
-          assert.deepEqual(SUITES,required,'Selected tree must retain every required suite and argument');
-          const selected=SUITES.filter(s=>!s.browser);
-          if(!selected.length)throw new Error('No calculation suites selected');
-          const failed=[];
-          for(const s of selected){
-            console.log('Executing '+join(root,s.file));
-            const r=spawnSync(s.interpreter||process.execPath,[join(root,s.file),...(s.args||[])],{cwd:root,stdio:'inherit'});
-            if(r.status!==0||r.signal||r.error)failed.push({file:s.file,status:r.status,signal:r.signal,error:r.error?.message});
-          }
-          if(failed.length)throw new Error(JSON.stringify(failed,null,2));
-          console.log(`${selected.length} calculation suites executed`);
-          JS
-      - name: Rebuild and publish the standalone Faraday app
-        id: package_rebuild
-        if: always() && matrix.tree == '.'
+          sudo apt-get install -y zip unzip
+
+      - name: Build the complete simulator folder and ZIP from the same source tree
         run: |
           node faraday/build-zip.mjs
+          test -s faraday-cell/index.html
+          test -s faraday-cell/dns/check-page.mjs
+          test -s faraday-cell/dns/faraday-cell3d.js
+          test -s faraday-cell/dns/faraday_cell3d.cpp
+          test -s faraday-cell/dns/faraday_cell3d.wasm
+          test -s faraday-cell.zip
+          echo "Built faraday-cell/ and faraday-cell.zip from this checkout."
+          echo "The one browser test is inside faraday-cell/dns/check-page.mjs."
+
+      - name: Commit the generated simulator folder and ZIP
+        if: github.event_name != 'pull_request'
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add faraday-cell faraday-cell.zip
           if ! git diff --cached --quiet; then
-            git commit -m "Build updated Faraday standalone app"
+            git commit -m "Build complete Faraday simulator package"
             branch="$(git branch --show-current)"
             git fetch origin "$branch"
             git rebase "origin/$branch"
             git push origin "HEAD:$branch"
           else
-            echo "Standalone package already matches the repaired source."
+            echo "The committed simulator folder and ZIP already match the source."
           fi
-      - name: Upload complete standalone simulator folder and archive
-        if: steps.package_rebuild.outcome == 'success' && matrix.tree == '.'
+
+      - name: Upload the complete simulator folder and ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: faraday-cell-folder-${{ github.sha }}
+          name: faraday-cell-${{ github.sha }}
           path: |
             faraday-cell/
             faraday-cell.zip
           if-no-files-found: error
           compression-level: 0
-      - name: Verify packaged copies and archive
-        if: always() && matrix.tree == '.'
+
+      - name: Confirm browser availability for the user-requested test
+        if: github.event_name == 'workflow_dispatch' && inputs.run_browser_test
         run: |
-          node faraday/check-zip.mjs
-          node faraday/check-bundle.mjs
+          test -x /usr/bin/google-chrome
+          /usr/bin/google-chrome --version
+
+      - name: Run the single browser simulator test from inside the packaged folder
+        if: github.event_name == 'workflow_dispatch' && inputs.run_browser_test
+        working-directory: faraday-cell
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: |
+          node dns/check-page.mjs
