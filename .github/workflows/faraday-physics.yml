@@ -93,7 +93,8 @@ jobs:
           console.log(`${selected.length} calculation suites executed`);
           JS
       - name: Rebuild and publish the standalone Faraday app
-        if: matrix.tree == '.'
+        id: package_rebuild
+        if: always() && matrix.tree == '.'
         run: |
           node faraday/build-zip.mjs
           git config user.name "github-actions[bot]"
@@ -108,6 +109,16 @@ jobs:
           else
             echo "Standalone package already matches the repaired source."
           fi
+      - name: Upload complete standalone simulator folder and archive
+        if: steps.package_rebuild.outcome == 'success' && matrix.tree == '.'
+        uses: actions/upload-artifact@v4
+        with:
+          name: faraday-cell-folder-${{ github.sha }}
+          path: |
+            faraday-cell/
+            faraday-cell.zip
+          if-no-files-found: error
+          compression-level: 0
       - name: Verify packaged copies and archive
         if: always() && matrix.tree == '.'
         run: |
