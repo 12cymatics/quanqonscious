@@ -236,9 +236,9 @@ window.addEventListener('unhandledrejection', event => FARADAY_STARTUP.fail(even
     <div class="fld">
       <span class="lab">render</span>
       <div class="seg" id="viewSeg">
-        <button data-v="sand" aria-pressed="false">sand</button>
+        <button data-v="sand" aria-pressed="true">sand</button>
         <button data-v="optical" aria-pressed="false">optical</button>
-        <button data-v="height" aria-pressed="true">height</button>
+        <button data-v="height" aria-pressed="false">height</button>
         <button data-v="nodal" aria-pressed="false">nodal</button>
       </div>
     </div>
@@ -712,7 +712,7 @@ function stepGrains(gain){
   if (settle < 1) settle = Math.min(1, settle + 0.012);
 }
 
-let view = 'height';
+let view = 'sand';
 let agitation = 1.15;
 function mulberry32(a){
   return function(){
