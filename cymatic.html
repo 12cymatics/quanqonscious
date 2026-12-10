@@ -2336,7 +2336,7 @@ function loop(now){
    shows. The solver's surface is the surface; nothing here reweights it.
    ─────────────────────────────────────────────────────────────────────────── */
 const CELL3D = (function(){
-  let worker = null, vessel = null, running3d = false, err = null;
+  let worker = null, vessel = null, running3d = false, workerReady = false, err = null;
   let physT = 0, wall = 0, stepsDone = 0, perStep = 0, grid = null;
   /* The generation this run belongs to, and the engine that actually answered.
      `ranEngine` is read back off the worker's own messages rather than copied from
@@ -2623,7 +2623,7 @@ const CELL3D = (function(){
     }
   }
   async function startInner(st, myGen){
-    err = null; haveFrame = false; physT = 0; wall = 0; stepsDone = 0;
+    err = null; workerReady = false; haveFrame = false; physT = 0; wall = 0; stepsDone = 0;
     const e = st.experiment;
     if (!e) throw new Error('Nonlinear runs require General SI inputs and physical acceleration; an assumed apparatus mV calibration is not accepted.');
     if (rim !== 'pinned') throw new Error('Nonlinear free-contact dynamics require a compatible slip/contact-angle law. This simulator supports the pinned rim only.');
@@ -2712,6 +2712,7 @@ const CELL3D = (function(){
       retiring = [];
       if (!d.ok){ err = d.error; running3d = false; dirty = true; return; }
       if (d.kind === 'ready'){
+        workerReady = true;
         ranEngine = d.engine; ranThreads = d.threads;
         if (running3d) w.postMessage({ cmd: 'slice', gen: myGen });
         return;
@@ -2734,7 +2735,7 @@ const CELL3D = (function(){
 
   function stop(){ running3d = false; }
   function resume(){
-    if (!worker || !haveFrame) throw new Error('Start the 3D solver before resuming playback.');
+    if (!worker || !workerReady) throw new Error('Start the 3D solver before resuming playback.');
     if (running3d) return;
     running3d = true;
     worker.postMessage({ cmd: 'slice', gen });
