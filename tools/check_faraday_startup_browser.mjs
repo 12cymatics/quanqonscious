@@ -61,7 +61,7 @@ try {
     assert.match(await page.title(), /Faraday|cymatic/i);
     const opened = await page.evaluate(() => ({ experimentMode, useSolver, rim, view,
       overlay: getComputedStyle(document.getElementById('solverOverlay')).display }));
-    assert.deepEqual(opened, { experimentMode: 'general', useSolver: true, rim: 'pinned', view: 'height', overlay: 'flex' });
+    assert.deepEqual(opened, { experimentMode: 'general', useSolver: true, rim: 'pinned', view: 'sand', overlay: 'flex' });
     const computeDefaults = await page.evaluate(() => ({ engine: cell3dEngine,
       threads: cell3dThreads, cores: CELL3D_CORES }));
     assert.equal(computeDefaults.engine, 'cpp', 'the exact-parity C++/WebAssembly engine is the default');
@@ -74,7 +74,7 @@ try {
     if (scenario.name === 'folder-http' || scenario.name === 'folder-mobile')
       await page.screenshot({ path: resolve(out, scenario.name + '-default-nonlinear.png'), fullPage: true });
     results.push({ name: scenario.name + '-opens-on-nonlinear-pending', opened, passed: true });
-    await page.locator('#viewSeg [data-v="height"]').click();
+    await page.locator('#viewSeg [data-v="sand"]').click();
     await page.locator('#configurationMode').selectOption('general');
     await page.locator('#rimSeg [data-r="pinned"]').click();
     await page.locator('#srcSeg [data-s="dnscpp"]').click();
