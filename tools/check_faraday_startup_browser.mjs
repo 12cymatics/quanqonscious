@@ -154,7 +154,25 @@ try {
       assert(secondLive.t > firstLive.t, 'physical time must advance between live frames');
       assert(secondLive.steps > firstLive.steps, 'the worker must perform additional NS steps');
       assert(changed, 'the free surface array must evolve between live frames');
+      assert.equal(await page.locator('#play').isEnabled(), true,
+        'the NS playback control becomes enabled once the worker has a physical frame');
 
+      // Verify that a later NS frame changes the actual canvas, not just CELL3D's hidden state.
+      const rasterBefore = await page.locator('#c').evaluate(canvas => {
+        const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        let hash = 2166136261;
+        for (let i = 0; i < data.length; i += 16)
+          hash = Math.imul(hash ^ data[i], 16777619);
+        return hash >>> 0;
+      });
+      await page.waitForFunction(previous => {
+        const canvas = document.getElementById('c');
+        const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        let hash = 2166136261;
+        for (let i = 0; i < data.length; i += 16)
+          hash = Math.imul(hash ^ data[i], 16777619);
+        return (hash >>> 0) !== previous;
+      }, rasterBefore, { timeout: 20000 });
       // The visible play control must pause and resume the actual NS worker.
       await page.locator('#play').click();
       const pausedNS = await page.evaluate(() => ({ ...CELL3D.clocks() }));
