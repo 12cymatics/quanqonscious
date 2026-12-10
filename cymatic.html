@@ -1364,6 +1364,20 @@ bind('h', 'hv', v => depth = v, v => v.toFixed(1));
 bind('ag', 'agv', v => agitation = v, v => v.toFixed(2));
 $('sprinkleBtn').addEventListener('click', () => { if (useSolver) CELL3D.sprinkleTracers(); else sprinkle(); });
 $('play').addEventListener('click', e => {
+  if (useSolver){
+    const clock = CELL3D.clocks();
+    if (!clock.have || clock.err){
+      $('runStatus').textContent = clock.err || 'Start the 3D solver before playing.';
+      return;
+    }
+    if (clock.live) CELL3D.stop();
+    else CELL3D.resume();
+    const live = CELL3D.clocks().live;
+    e.target.setAttribute('aria-pressed', String(live));
+    e.target.textContent = live ? 'running' : 'paused';
+    $('runStatus').textContent = live ? '3D Navier–Stokes integration running.' : '3D Navier–Stokes integration paused.';
+    return;
+  }
   if (!running) t0 = performance.now() - simT*1000;
   running = !running; e.target.setAttribute('aria-pressed', String(running));
   e.target.textContent = running ? 'running' : 'paused';
@@ -2699,7 +2713,7 @@ const CELL3D = (function(){
       if (!d.ok){ err = d.error; running3d = false; dirty = true; return; }
       if (d.kind === 'ready'){
         ranEngine = d.engine; ranThreads = d.threads;
-        w.postMessage({ cmd: 'slice', gen: myGen });
+        if (running3d) w.postMessage({ cmd: 'slice', gen: myGen });
         return;
       }
       if (d.kind === 'frame'){
@@ -2719,6 +2733,12 @@ const CELL3D = (function(){
   }
 
   function stop(){ running3d = false; }
+  function resume(){
+    if (!worker || !haveFrame) throw new Error('Start the 3D solver before resuming playback.');
+    if (running3d) return;
+    running3d = true;
+    worker.postMessage({ cmd: 'slice', gen });
+  }
   function reset(){
     running3d = false; haveFrame = false; err = null; gen++;
     etaBuf = null; htBuf = null; tracerX = null; tracerY = null; tracerSeededAt = 0; dirty = true;
@@ -2819,7 +2839,7 @@ const CELL3D = (function(){
   const threadWorkers = () => ({ live: helpers.length, retiring: retiring.length,
                                  made: helpersMade, ended: helpersEnded,
                                  workers: helpers.map(h => h.worker) });
-  return { start, stop, reset, snapshot, build, clocks, etaAtPixel, lastFrame, threadWorkers, sprinkleTracers,
+  return { start, stop, resume, reset, snapshot, build, clocks, etaAtPixel, lastFrame, threadWorkers, sprinkleTracers,
            tracers: () => tracerX ? { x: Float64Array.from(tracerX), y: Float64Array.from(tracerY), R: vessel.R } : null,
            lastRun: () => lastRun,
            vesselFor: () => vessel, isOn: () => running3d };
