@@ -136,6 +136,41 @@ try {
       assert(nonlinear.tracerCount > 0, 'the solver frame carries its surface tracers');
       assert.equal(nonlinear.overlay, 'none', 'the pending-solver overlay is removed only after a real frame');
       assert.equal(nonlinear.provenance.model, 'nonlinear-incompressible-free-surface-navier-stokes');
+
+      // Prove continuous nonlinear animation, not merely a successful first solve.
+      const firstLive = await page.evaluate(() => {
+        const c = CELL3D.clocks(), f = CELL3D.lastFrame();
+        return { t: c.physT, steps: c.stepsDone, eta: Array.from(f.eta) };
+      });
+      await page.waitForFunction(t => CELL3D.clocks().physT > t + 1e-9
+        && CELL3D.clocks().stepsDone > 0, firstLive.t, { timeout: 30000 });
+      const secondLive = await page.evaluate(() => {
+        const c = CELL3D.clocks(), f = CELL3D.lastFrame();
+        return { t: c.physT, steps: c.stepsDone, eta: Array.from(f.eta) };
+      });
+      let changed = false;
+      for (let i = 0; i < Math.min(firstLive.eta.length, secondLive.eta.length); i++)
+        if (!Object.is(firstLive.eta[i], secondLive.eta[i])) { changed = true; break; }
+      assert(secondLive.t > firstLive.t, 'physical time must advance between live frames');
+      assert(secondLive.steps > firstLive.steps, 'the worker must perform additional NS steps');
+      assert(changed, 'the free surface array must evolve between live frames');
+
+      // The visible play control must pause and resume the actual NS worker.
+      await page.locator('#play').click();
+      const pausedNS = await page.evaluate(() => ({ ...CELL3D.clocks() }));
+      assert.equal(pausedNS.live, false, 'play control pauses the nonlinear worker');
+      await page.waitForTimeout(500);
+      const heldNS = await page.evaluate(() => ({ ...CELL3D.clocks() }));
+      assert.equal(heldNS.physT, pausedNS.physT, 'physical time remains fixed while paused');
+      assert.equal(heldNS.stepsDone, pausedNS.stepsDone, 'step count remains fixed while paused');
+      await page.locator('#play').click();
+      await page.waitForFunction(t => CELL3D.clocks().live
+        && CELL3D.clocks().physT > t, pausedNS.physT, { timeout: 30000 });
+      const resumedNS = await page.evaluate(() => ({ ...CELL3D.clocks() }));
+      assert(resumedNS.physT > pausedNS.physT, 'resumed NS worker advances physical time');
+      assert(resumedNS.stepsDone > pausedNS.stepsDone, 'resumed NS worker performs steps');
+      await page.evaluate(() => CELL3D.stop());
+      await page.waitForFunction(() => !CELL3D.clocks().live);
       assert.match(await page.locator('#runStatus').innerText(), /Nonlinear solution/);
       assert.match(await page.locator('#runStatus').innerText(), /drive period at current step cost/);
       await page.screenshot({ path: resolve(out, scenario.name + '-nonlinear-first-frame.png'), fullPage: true });
