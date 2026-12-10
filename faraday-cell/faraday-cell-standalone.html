@@ -7195,6 +7195,13 @@ function buildSurface(state){
   finishSurface(state);
 }
 
+/* A solver frame is displayed against a fixed reference, not renormalized against its
+   instantaneous peak. Per-frame normalization erased the free-surface amplitude history:
+   a spatial mode could evolve in time while every rendered frame looked identical. These
+   scales affect only the display rasters; CELL3D's etaBuf/htBuf remain physical metres. */
+let solverEtaDisplayScale = 1, solverSlopeDisplayScale = 1;
+let solverDisplayContrast = 1, solverDisplayScaleReady = false;
+
 /* The normalisation and the grain transport, shared by the modal path above and the
    solver path below so there is ONE copy and the two cannot drift. Everything here reads
    the six rasters and writes PGX/PGY; nothing in it knows where the rasters came from. */
@@ -7207,7 +7214,10 @@ function finishSurface(state){
   const inv = mx > 0 ? 1/mx : 1, ginv = gx > 0 ? 1/gx : 1;
 
   if (useSolver){
-    for (let i = 0; i < NSZ; i++){ ETA[i] *= inv; NX[i] *= ginv; NY[i] *= ginv; }
+    for (let i = 0; i < NSZ; i++){
+      ETA[i] *= solverEtaDisplayScale;
+      NX[i] *= solverSlopeDisplayScale; NY[i] *= solverSlopeDisplayScale;
+    }
     state.transport = { model: 'floating tracers advected by the solver\'s own surface velocity' };
     FIELD_GEN++; return;
   }
@@ -7407,7 +7417,7 @@ function renderSurfaceCpu(state, rawOut){
 
   const k = useSolver ? 1 : phaseSign*state.expression;
   const vs = state.visualSignature;
-  const measuredContrast = vs ? vs.contrast : fieldRms(ETA, COVER);
+  const measuredContrast = vs ? vs.contrast : useSolver ? solverDisplayContrast : fieldRms(ETA, COVER);
   const contrast = measuredContrast === 0 ? 1 : measuredContrast;
   const tex = vs ? vs.textureConc : 0;
   const SLOPE = 0.8;
@@ -7655,8 +7665,7 @@ function tfeOf(){
 
 function recompute(budgetMs = Infinity){
   let tablesPending = false;
-  for (const id of ['play','reset']) $(id).disabled = useSolver;
-  $('play').textContent = useSolver ? 'modal playback' : running ? 'running' : 'paused';
+  $('reset').disabled = useSolver;
   const experiment = experimentMode === 'general'
     ? { ...generalInput, frequencyHz: freq, contact: rim } : null;
   const inputs = { cellKey, f: freq, amplitudeMv: amp, tempC: temp, depthMm: depth, rim, driveR: 0, experiment };
@@ -8876,6 +8885,22 @@ function updateRunStatus(clock, inputError){
     message = 'Ready · General SI inputs · pinned contact line · no solver frame computed yet. Press Run 3D simulation to integrate.';
   }
   if (message !== lastRunStatus){ $('runStatus').textContent = message; lastRunStatus = message; }
+  const play = $('play');
+  if (useSolver){
+    const frameReady = !!(clock.have && !clock.err && !inputError);
+    play.disabled = !frameReady;
+    play.setAttribute('aria-pressed', String(!!(frameReady && clock.live)));
+    play.textContent = !frameReady ? 'NS not ready' : clock.live ? 'Pause NS' : 'Resume NS';
+    play.title = !frameReady
+      ? 'Run the 3D Navier–Stokes simulation to generate a physical frame.'
+      : clock.live ? 'Pause the nonlinear Navier–Stokes integration.'
+      : 'Resume the nonlinear Navier–Stokes integration.';
+  } else {
+    play.disabled = false;
+    play.setAttribute('aria-pressed', String(!!running));
+    play.textContent = running ? 'running' : 'paused';
+    play.title = 'Toggle modal reference playback.';
+  }
   const active = !!(useSolver && clock.live && !clock.err);
   $('runSolverPrimary').disabled = active || !useSolver;
   $('runSolverPrimary').textContent = active ? 'Solver running' : useSolver && clock.have ? 'Run again' : useSolver ? 'Run 3D simulation' : 'Select 3D N-S below';
@@ -9248,6 +9273,8 @@ const CELL3D = (function(){
   }
   async function startInner(st, myGen){
     err = null; workerReady = false; haveFrame = false; physT = 0; wall = 0; stepsDone = 0;
+    solverEtaDisplayScale = 1; solverSlopeDisplayScale = 1;
+    solverDisplayContrast = 1; solverDisplayScaleReady = false;
     const e = st.experiment;
     if (!e) throw new Error('Nonlinear runs require General SI inputs and physical acceleration; an assumed apparatus mV calibration is not accepted.');
     if (rim !== 'pinned') throw new Error('Nonlinear free-contact dynamics require a compatible slip/contact-angle law. This simulator supports the pinned rim only.');
@@ -9366,6 +9393,8 @@ const CELL3D = (function(){
   }
   function reset(){
     running3d = false; haveFrame = false; err = null; gen++;
+    solverEtaDisplayScale = 1; solverSlopeDisplayScale = 1;
+    solverDisplayContrast = 1; solverDisplayScaleReady = false;
     etaBuf = null; htBuf = null; tracerX = null; tracerY = null; tracerSeededAt = 0; dirty = true;
   }
   function sprinkleTracers(){
@@ -9433,10 +9462,23 @@ const CELL3D = (function(){
        the rasters by. Kept so a caller -- dns/check-page.mjs -- can ask what a pixel
        OUGHT to hold and compare, without reimplementing the normalisation. */
     peakRaw = 0;
-    for (let i = 0; i < NSZ; i++)
-      if (COVER[i] > 0) peakRaw = Math.max(peakRaw, Math.abs(ETA[i]));
+    let slopePeak = 0;
+    for (let i = 0; i < NSZ; i++) if (COVER[i] > 0){
+      peakRaw = Math.max(peakRaw, Math.abs(ETA[i]));
+      slopePeak = Math.max(slopePeak, Math.hypot(NX[i], NY[i]));
+    }
+    /* Capture the visual unit scales from the first actual NS frame only. Later frames
+       retain their changing amplitude and slope instead of being forced back to unit peak. */
+    if (!solverDisplayScaleReady){
+      solverEtaDisplayScale = peakRaw > 0 ? 1/peakRaw : 1;
+      solverSlopeDisplayScale = slopePeak > 0 ? 1/slopePeak : 1;
+    }
     st.render = { drawn: 1, gatedRms: 0, gated: 0 };
     finishSurface(st);
+    if (!solverDisplayScaleReady){
+      solverDisplayContrast = Math.max(fieldRms(ETA, COVER), 1e-12);
+      solverDisplayScaleReady = true;
+    }
     return true;
   }
 
