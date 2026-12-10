@@ -78,7 +78,7 @@ try {
     await page.locator('#configurationMode').selectOption('general');
     await page.locator('#rimSeg [data-r="pinned"]').click();
     await page.locator('#srcSeg [data-s="dnscpp"]').click();
-    await page.waitForFunction(() => experimentMode === 'general' && useSolver && rim === 'pinned' && view === 'height' && !dirty);
+    await page.waitForFunction(() => experimentMode === 'general' && useSolver && rim === 'pinned' && view === 'sand' && !dirty);
     const pending = await page.evaluate(async () => {
       let exportError = '';
       try { await exportImage(129, () => {}); } catch (error) { exportError = error.message; }
