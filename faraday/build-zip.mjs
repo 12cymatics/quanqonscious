@@ -110,6 +110,7 @@ export const MANIFEST = [
   'dns/faraday-cell3d.js',
   'dns/faraday-cell3d-wasm.js',
   'dns/cell3d-pool.js',
+  'dns/faraday-granular.js',
   'dns/cell3d-pool-node.cjs',
   'dns/faraday_disc.cpp',
   'dns/faraday_disc.wasm',
