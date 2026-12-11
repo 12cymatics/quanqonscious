@@ -17,6 +17,24 @@
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   const MODEL = '2-D surface-constrained discrete-element model (DEM): Stokes drag to NS surface velocity, projected effective gravity, dissipative grain collisions and Coulomb friction';
 
+  function sampleSurfaceSlope(vessel, r, theta, out){
+    const nr = vessel.nr, nth = vessel.nth, rx = vessel.rx, dth = vessel.dth;
+    let lo = 0, hi = nr;
+    while (lo < hi){
+      const mid = (lo + hi) >> 1;
+      if (rx[mid + 1] < r) lo = mid + 1; else hi = mid;
+    }
+    const a = lo, r0 = rx[a], r1 = rx[a + 1];
+    const fr = (r - r0)/(r1 - r0);
+    const tt = theta/dth - 0.5, kb = Math.floor(tt), ft = tt - kb;
+    const k0 = vessel.kw(kb), k1 = vessel.kw(kb + 1);
+    const lerp = A => (1 - fr)*((1 - ft)*A[a*nth + k0] + ft*A[a*nth + k1])
+                    + fr*((1 - ft)*A[(a + 1)*nth + k0] + ft*A[(a + 1)*nth + k1]);
+    out.Hr = lerp(vessel.Exr);
+    out.Hth = lerp(vessel.Ext);
+    return out;
+  }
+
   class FaradayGranularBed {
     constructor(){
       this.count = 0;
@@ -25,6 +43,7 @@
       this.head = new Int32Array(0);
       this.next = new Int32Array(0);
       this.uv = new Float64Array(2);
+      this.slope = { Hr: 0, Hth: 0 };
       this.time = 0;
       this.substeps = 0;
       this.collisions = 0;
@@ -130,7 +149,7 @@
             x = center + dx*pxPerM; y = center + dy*pxPerM;
           }
           const theta = Math.atan2(dy, dx);
-          const slope = vessel.etaSlopeAt(r, theta);
+          const slope = sampleSurfaceSlope(vessel, r, theta, this.slope);
           const c = Math.cos(theta), sn = Math.sin(theta);
           const gx = slope.Hr*c - (r > 1e-12 ? slope.Hth/r : 0)*sn;
           const gy = slope.Hr*sn + (r > 1e-12 ? slope.Hth/r : 0)*c;
