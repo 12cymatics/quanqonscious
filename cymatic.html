@@ -595,7 +595,7 @@ function finishSurface(state){
       ETA[i] *= solverEtaDisplayScale;
       NX[i] *= solverSlopeDisplayScale; NY[i] *= solverSlopeDisplayScale;
     }
-    state.transport = grainBed.metadata();
+    state.transport = CELL3D.granularMetadata();
     FIELD_GEN++; return;
   }
   const tc = transportCoefficients(state.damping, state.wavelength);
@@ -2889,6 +2889,7 @@ const CELL3D = (function(){
     return vessel.etaAt(Math.min(1, rho)*vessel.R, th)/peakRaw;
   }
 
+  const granularMetadata = () => grainBed.metadata();
   const clocks = () => ({ physT, wall, stepsDone, perStep, grid, err, peak: peakRaw,
                           live: running3d, have: haveFrame,
                           engine: ranEngine, asked: cell3dEngine,
@@ -2908,7 +2909,7 @@ const CELL3D = (function(){
   const threadWorkers = () => ({ live: helpers.length, retiring: retiring.length,
                                  made: helpersMade, ended: helpersEnded,
                                  workers: helpers.map(h => h.worker) });
-  return { start, stop, resume, reset, snapshot, build, clocks, etaAtPixel, lastFrame, threadWorkers, sprinkleTracers,
+  return { start, stop, resume, reset, snapshot, build, clocks, granularMetadata, etaAtPixel, lastFrame, threadWorkers, sprinkleTracers,
            tracers: () => tracerX ? { x: Float64Array.from(tracerX), y: Float64Array.from(tracerY), R: vessel.R } : null,
            lastRun: () => lastRun,
            vesselFor: () => vessel, isOn: () => running3d };
