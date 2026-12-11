@@ -110,6 +110,12 @@ try {
       }, undefined, { timeout: 60000 });
       assert.equal(await page.evaluate(() => CELL3D.clocks().err), null,
         'nonlinear worker startup/step error');
+      await page.waitForFunction(() => {
+        const overlay = document.getElementById('solverOverlay');
+        return !!renderError || (!!CELL3D.clocks().have && getComputedStyle(overlay).display === 'none');
+      }, undefined, { timeout: 60000 });
+      const renderFailure = await page.evaluate(() => renderError);
+      assert.equal(renderFailure, null, 'the NS sand renderer must build the granular layer without an error');
       const nonlinear = await page.evaluate(() => {
         const clock = CELL3D.clocks();
         const frame = CELL3D.lastFrame();
