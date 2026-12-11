@@ -1110,7 +1110,7 @@ function paintDeck(){
       ['solver threads', c.threads ? `${c.threads} thread${c.threads === 1 ? '' : 's'}` : 'not running'],
       ['drawn on', renderEngine === 'gpu' ? 'GPU drawing only · WebGL2' : 'CPU · canvas 2D'],
       ['display', c.have ? `colour scale is the surface's own peak |η| = ${c.peak.toExponential(4)} m this frame; no reference-paper weighting` : 'no frame yet'],
-      ['sand', 'floating tracers advected each step by the solver\'s own surface velocity'],
+      ['sand', 'independent DEM grains: NS surface drag + projected gravity + grain contacts'],
       ['modal thresholds', 'not computed; select modal diagnostic separately']
     ];
     if (c.grid){
@@ -1531,9 +1531,9 @@ async function exportImage(SIZE, onProgress){
 
   let sandBIN = null, sandInfo = null;
   if (exportView === 'sand' && solverSnapshot){
-    const T = solverSnapshot.tracers, N = T.x.length, ccE = cc - off;
+    const T = solverSnapshot.grains, N = T.x.length, ccE = cc - off;
     const rg = Math.max(0.5, rr/RR_BASE/2), rg2 = rg + 0.7071;
-    onProgress('depositing the solver\'s surface tracers');
+    onProgress('depositing the coupled granular bed');
     sandBIN = new Float32Array(SIZE*SIZE);
     for (let p = 0; p < N; p++){
       const px = ccE + 0.5 + rr*T.x[p]/T.R, py = ccE + 0.5 + rr*T.y[p]/T.R;
@@ -1548,9 +1548,9 @@ async function exportImage(SIZE, onProgress){
         }
       }
     }
-    sandInfo = { grains: N, model: 'floating tracers advected by the solver\'s own surface velocity',
+    sandInfo = { grains: N, model: T.model, grainDiameterM: T.diameterM,
                  physicalTime: solverSnapshot.provenance.physicalTime, steps: solverSnapshot.provenance.steps,
-                 tracerRadiusPx: rg };
+                 grainRadiusPx: rg };
   } else if (exportView === 'sand'){
     const SCALE = rr/RR_BASE;
     onProgress('building the transport field');
