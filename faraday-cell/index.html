@@ -9826,8 +9826,8 @@ let cell3dEngine = 'cpp';
 /* S11: how many threads the solver's explicit terms are spread over, this page's solver
    thread included. The answer is the same to the bit on any number -- dns/check-cell3d-pool.mjs
    asserts it and dns/check-page.mjs checks it again here -- so this is a choice about time.
-   Offered up to the cores the browser reports, and set by default to one fewer, which leaves
-   the drawing a core. */
+   The default is capped at two to avoid over-allocating helper workers on hosts reporting
+   large hardware thread counts; higher counts remain explicitly selectable. */
 const CELL3D_CORES = Math.max(1, Math.floor(navigator.hardwareConcurrency || 1));
 let cell3dThreads = Math.min(2, CELL3D_CORES);
 {
