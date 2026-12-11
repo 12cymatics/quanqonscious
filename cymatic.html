@@ -2734,7 +2734,7 @@ const CELL3D = (function(){
     retiring.push(...helpers);
     helpers = mine;
     ranEngine = null; ranThreads = 0;
-    const seeds = seedTracers(vessel.R, NP);
+    const seeds = seedTracers(vessel.R, Math.min(NP, 256));
     sprinkle();
     grainBed.reset(PX, PY, 0); grainBedGen = myGen;
     lastRun = { opts: { ...opts }, eta0: Float64Array.from(eta0), engine,
@@ -2789,7 +2789,7 @@ const CELL3D = (function(){
   function sprinkleTracers(){
     if (!worker || !vessel || !running3d || !haveFrame)
       throw new Error('The nonlinear solver is not running, so there are no tracers on its surface to re-sprinkle.');
-    const seeds = seedTracers(vessel.R, NP);
+    const seeds = seedTracers(vessel.R, Math.min(NP, 256));
     sprinkle();
     grainBed.reset(PX, PY, physT); grainBedGen = gen;
     worker.postMessage({ cmd: 'tracers', gen, tx: seeds.x, ty: seeds.y }, [seeds.x.buffer, seeds.y.buffer]);
