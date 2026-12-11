@@ -2697,6 +2697,8 @@ const CELL3D = (function(){
                    accel: st.accelAssumed, omegaD: 2*Math.PI*freq,
                    contact: pinned ? 'pinned' : 'free' };
     vessel = new FARADAY_CELL3D.FaradayCell3DSurface(opts);
+    Object.assign(vessel, { rho: opts.rho, nu: opts.nu, g: opts.g, accel: opts.accel,
+      omegaD: opts.omegaD, _sux: new Float64Array(vessel.NE), _suy: new Float64Array(vessel.NE) });
     grid = { nr: vessel.nr, nth: vessel.nth, nz: opts.nz, m, kR: kTest*R, band, worst: size.worst,
              err: size.err, thinnest: size.thinnest, stepsPerPeriod: size.stepsPerPeriod };
     const profile = r => FARADAY_KERNEL.besselJ(m, root*r/R);
