@@ -2190,7 +2190,7 @@ class FaradayCell3DSurface {
       this[name] = new Float64Array((nr + 2)*nth);
   }
 }
-for (const name of ['kw', 'ie', 'refreshSurfaceMetric', 'etaAt', 'etaSlopeAt', 'etaDotSlopeAt', 'Hslope'])
+for (const name of ['kw', 'ie', 'refreshSurfaceMetric', 'etaAt', 'etaSlopeAt', 'etaDotSlopeAt', 'Hslope', 'surfaceVelocityAtXY'])
   FaradayCell3DSurface.prototype[name] = FaradayCell3D.prototype[name];
 
 const FARADAY_CELL3D = { CELL3D_G0, FaradayCell3D, FaradayCell3DSurface, cell3dRadialGrid, polyDerivAt, TH_NODE, cell3dFft,

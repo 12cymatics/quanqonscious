@@ -803,19 +803,24 @@ async function checkSolverDraws(page){
   await page.eval(`document.querySelector('#viewSeg [data-v="sand"]').click(); true`);
   const sand = await page.json(`(() => {
     recompute();
-    const T = CELL3D.tracers(), run = CELL3D.lastRun();
-    let drawn = 0, inside = 0;
+    const G = CELL3D.snapshot().grains, T = CELL3D.tracers(), run = CELL3D.lastRun();
+    let drawn = 0, inside = 0, copiedMarkers = 0;
     for (let p = 0; p < NP; p++){
-      if (PX[p] === Math.fround(CC + 0.5 + RR*T.x[p]/T.R) && PY[p] === Math.fround(CC + 0.5 + RR*T.y[p]/T.R)) drawn++;
-      if (Math.hypot(T.x[p], T.y[p]) < T.R) inside++;
+      if (PX[p] === Math.fround(CC + 0.5 + RR*G.x[p]/G.R) && PY[p] === Math.fround(CC + 0.5 + RR*G.y[p]/G.R)) drawn++;
+      if (Math.hypot(G.x[p], G.y[p]) < G.R) inside++;
+      if (PX[p] === Math.fround(CC + 0.5 + RR*T.x[p]/T.R)
+          && PY[p] === Math.fround(CC + 0.5 + RR*T.y[p]/T.R)) copiedMarkers++;
     }
-    return { view, NP, n: T.x.length, seeds: run.tx0.length, drawn, inside, transport: state.transport };
+    return { view, NP, n: G.x.length, seeds: run.grainSeedX.length, drawn, inside, copiedMarkers,
+      transport: state.transport, grainDiameterM: G.diameterM, model: G.model };
   })()`);
   const replay = await replayMatches(page);
-  console.log(`       sand on the solver: ${sand.n} tracers, ${sand.drawn} drawn where the solver carries them; `
-    + `replayed ${replay.steps} steps: ${replay.moved} moved, ${replay.tracerDiffer} differ`);
-  ok(sand.view === 'sand' && sand.n === sand.NP && sand.seeds === sand.NP && sand.drawn === sand.NP && sand.inside === sand.NP,
-     'every grain on screen is a tracer the solver carries, drawn at the pixel of its own position, all inside the wall',
+  console.log(`       NS-coupled granular layer: ${sand.n} independent grains, ${sand.drawn} drawn at their own positions; `
+    + `fluid-marker coincidences ${sand.copiedMarkers}; replayed ${replay.steps} fluid steps`);
+  ok(sand.view === 'sand' && sand.n === sand.NP && sand.seeds === sand.NP
+     && sand.drawn === sand.NP && sand.inside === sand.NP && sand.copiedMarkers < sand.NP/10
+     && sand.grainDiameterM > 0 && /discrete-element model/.test(sand.model),
+     'every visible sand grain is an independently evolved DEM particle, not a solver tracer',
      JSON.stringify(sand));
   ok(replay.steps >= 3 && replay.seededAt === 0 && replay.tracerDiffer === 0 && replay.moved > 0.9*replay.tracers,
      'and the tracers are, to the bit, the seeds advanced by the solver\'s own surface velocity every step it took',
@@ -838,8 +843,8 @@ async function checkSolverDraws(page){
     return { view, unchanged: PX.every((v, p) => Object.is(v, held[p])), transport: state.transport,
              disabled: document.getElementById('sprinkleBtn').disabled };
   })()`, true);
-  ok(still.view === 'sand' && still.unchanged && /solver's own surface velocity/.test(still.transport.model),
-     'with the solver stopped and the sand view playing, no grain moves: nothing but the solver carries them',
+  ok(still.view === 'sand' && still.unchanged && /discrete-element model/.test(still.transport.model),
+     'with the solver stopped, the independently integrated granular bed also stops',
      JSON.stringify(still));
   ok(still.disabled, 'and with no run to carry them there is nothing to re-sprinkle', JSON.stringify(still));
   await page.eval(`document.querySelector('#viewSeg [data-v="height"]').click(); recompute(); true`);
@@ -924,7 +929,7 @@ async function checkSolverExport(page, changeControls = false){
        : 'export labels describe the captured nonlinear field and view', JSON.stringify(result.label));
   if (changeControls) return;
   const sand = await page.eval(`(async () => {
-    const prev = view, T = CELL3D.snapshot().tracers;
+    const prev = view, T = CELL3D.snapshot().grains;
     view = 'sand';
     try {
       const size = 257, ex = await exportImage(size, () => {});
@@ -942,10 +947,10 @@ async function checkSolverExport(page, changeControls = false){
     } finally { view = prev; }
   })()`, true);
   ok(sand.grains === sand.n && sand.dark === 0 && sand.lit + sand.beyond === sand.n && sand.beyond < sand.n/100
-     && /solver's own surface velocity/.test(sand.model)
+     && /discrete-element model/.test(sand.model)
      && sand.steps === sand.source,
-     'the sand view exports from the solver: every tracer of the frozen frame lights the pixel the solver carried it to, '
-     + 'except those within half a pixel of the wall, whose pixel lies outside the drawn disc',
+     'the sand view exports the independently evolved DEM grain layer at the captured NS physical time, '
+     + 'with the captured grain population and circular wall clipping',
      JSON.stringify(sand));
 }
 

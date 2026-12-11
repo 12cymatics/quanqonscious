@@ -19,8 +19,9 @@ and nonlinear C++/WebAssembly Navier–Stokes engine selected. Press **Run 3D
 simulation** to start the actual integration; no modal image is substituted while
 the solver is waiting for its first frame. The compiled engine uses the same
 discretisation and arithmetic as the JavaScript reference implementation and is
-selected because it is faster. The worker count defaults to one fewer than the
-browser's reported hardware threads, leaving one for drawing. JavaScript remains
+selected because it is faster. The worker count defaults to two (or one on a single-core browser) to avoid
+creating dozens of helper workers on hosts that report very high hardware thread
+counts. More workers remain selectable when the machine can use them. JavaScript remains
 available as an explicit reference engine. Modal diagnostics are a separate,
 explicitly selected comparison and are not a nonlinear fluid result.
 
@@ -72,47 +73,39 @@ python3 dns/check-book-pressure.py
 python3 dns/check-book-surface.py
 ```
 
-## Sand on the 3D solver — 25 November 2026
+## Sand coupled to the 3D solver
 
-The sand view works with the 3D Navier-Stokes solver. Every grain is a floating
-tracer on the solver's free surface. At each solver step, before the step is
-taken, each tracer moves by the step's time step times the surface velocity
-at its position. That velocity is the solver's own horizontal velocity, read
-from its staggered faces at the surface height of each column. Between cell
-centres it is interpolated linearly. Beyond the last cell centre it falls
-linearly to zero at the no-slip wall. A step that would carry a tracer through
-the wall stops the run with an error naming the tracer. The tracer is not put
-back inside.
+The NS sand view is a separate granular-material simulation driven by the
+nonlinear free-surface solution. The grains are **not** fluid tracers and their
+coordinates are never copied from the NS particle markers.
 
-The tracers start on a deterministic spiral of equal area per tracer, with no
-random numbers. Re-sprinkle puts them back on that spiral while the solver
-runs. With the solver on, no grain model moves them: the modal drift,
-agitation and toppling are not applied. The sand view exports from the solver
-as well. Each tracer of the frozen frame is deposited where the solver carried
-it.
+The worker publishes the NS free-surface height, height rate and horizontal
+surface velocity on the solver's polar grid. The page resamples that same surface
+and passes its geometry and velocity field to `dns/faraday-granular.js`. The
+granular layer then integrates its own particle positions and velocities in
+physical time. Its reduced 2-D surface-constrained DEM includes:
 
-`dns/check-cell3d.mjs` section 19 holds the tracers to three velocity fields
-with known answers: a uniform current, a solid-body rotation and a field near
-the axis. Each must be within the azimuthal interpolation's bound,
-1 − cos(Δθ/2). The section also checks the linear fall to the wall and the
-refusals. `dns/check-page.mjs` replays each run in the page on one JavaScript
-thread. The tracers it computes must match the ones drawn bit for bit, on one
-thread, on two, and in the C++ engine.
+- Stokes drag toward the NS free-surface horizontal velocity;
+- gravity and the vertical drive projected onto the tangent plane of the evolving
+  graph surface;
+- dissipative grain-grain collisions with Coulomb tangential friction; and
+- impact, rebound and tangential damping at the pinned circular wall.
 
-The solver's grid is sized for the seeded mode and for the cell's own pinned
-modes in both Faraday tongues: the subharmonic, at f/2, and the harmonic, at f.
-For every azimuthal order whose first zero of J_m lies within the tongue's
-wavenumber k, that order's first zero at or above kR is included, and the
-surface operator must be within 1% for every one of them. The C++ engine's
-memory grows to the grid it is given, and both engines accept grids of up to
-1 000 000 cells. The 30 mm × 4 mm water cell at 111 Hz is sized to
-192 × 360 × 12 = 829 440 cells, with 283 512 time steps per drive period. The
-deck shows the band the grid was sized for, the worst mode, and the surface's
-peak height in metres, which sets the colour scale.
+The current UI does not specify grain material or diameter. The DEM therefore
+uses an explicitly reported silica-like particle-density assumption
+(2500 kg/m³), estimates a particle diameter from particle count and an assumed
+projected area fraction (0.36), and calculates the Stokes relaxation time from
+that diameter and the selected liquid viscosity. These are model assumptions,
+not measured apparatus properties. The layer is a depth-averaged 2-D granular
+approximation; it is not a full 3-D grain-bed/contact solver or a validated
+powder-on-liquid constitutive model.
 
-The solver's state no longer carries placeholder modal fields set to null or
-zero, such as a 0% empirical confidence. The overlay now reads "no empirical
-prior in the nonlinear run".
+The nonlinear liquid remains the Navier–Stokes solver specified in
+`dns/MODEL.md`. The DEM does not feed a particulate stress back into the liquid,
+so this is one-way fluid-to-grain coupling. Fluid tracers are retained only as
+solver diagnostics and are not used for visible sand positions or sand export.
+The exported sand image deposits the DEM grain coordinates from the captured
+physical-time frame.
 
 ## Grid update — 15 November 2026
 
