@@ -340,6 +340,7 @@ window.addEventListener('unhandledrejection', event => FARADAY_STARTUP.fail(even
 <script id="dnsCell3d" src="dns/faraday-cell3d.js"></script>
 <script id="dnsCell3dWasm" src="dns/faraday-cell3d-wasm.js"></script>
 <script id="dnsCell3dPool" src="dns/cell3d-pool.js"></script>
+<script id="dnsGranular" src="dns/faraday-granular.js"></script>
 <script id="dnsCell3dWasmBase64"></script>
 <script>
 
@@ -594,7 +595,7 @@ function finishSurface(state){
       ETA[i] *= solverEtaDisplayScale;
       NX[i] *= solverSlopeDisplayScale; NY[i] *= solverSlopeDisplayScale;
     }
-    state.transport = { model: 'floating tracers advected by the solver\'s own surface velocity' };
+    state.transport = grainBed.metadata();
     FIELD_GEN++; return;
   }
   const tc = transportCoefficients(state.damping, state.wavelength);
@@ -2367,8 +2368,10 @@ const CELL3D = (function(){
      `ranEngine` is read back off the worker's own messages rather than copied from
      what was asked for, so the deck reports what ran and not what was requested. */
   let gen = 0, ranEngine = null, ranThreads = 0;
-  let etaBuf = null, htBuf = null, haveFrame = false, peakRaw = 0;
+  let etaBuf = null, htBuf = null, surfaceUxBuf = null, surfaceUyBuf = null, haveFrame = false, peakRaw = 0;
   let tracerX = null, tracerY = null, tracerSeededAt = 0;
+  const grainBed = new FARADAY_GRANULAR.FaradayGranularBed();
+  let grainBedGen = -1;
   const GOLDEN = Math.PI*(3 - Math.sqrt(5));
   function seedTracers(R, n){
     const x = new Float64Array(n), y = new Float64Array(n);
@@ -2541,14 +2544,17 @@ const CELL3D = (function(){
                if (pool) await pool.step(dt); else E.step(dt);
                n++; stepN++;
              }
+             if (W) W.pullState();
+             S.surfaceVelocityCartesian();
              const src = W ? W.views : S;
              const eta = new Float64Array(src.eta), ht = new Float64Array(src.Ht);
              const tx = Float64Array.from(TX), ty = Float64Array.from(TY);
+             const ux = new Float64Array(S._sux), uy = new Float64Array(S._suy);
              self.postMessage({ ok: true, kind: 'frame', gen, engine,
                threads: pool ? pool.channels.length + 1 : 1,
                t: W ? W.t : S.t, steps: n,
-               ms: Date.now() - t0, eta, ht, tx, ty, seededAt, cg: W ? W.cgIters : S.cgIters },
-               [eta.buffer, ht.buffer, tx.buffer, ty.buffer]);
+               ms: Date.now() - t0, eta, ht, tx, ty, ux, uy, seededAt, cg: W ? W.cgIters : S.cgIters },
+               [eta.buffer, ht.buffer, tx.buffer, ty.buffer, ux.buffer, uy.buffer]);
              return;
            }
            throw new Error('cell3d worker: unknown command ' + d.cmd);
@@ -2727,8 +2733,11 @@ const CELL3D = (function(){
     helpers = mine;
     ranEngine = null; ranThreads = 0;
     const seeds = seedTracers(vessel.R, NP);
+    sprinkle();
+    grainBed.reset(PX, PY, 0); grainBedGen = myGen;
     lastRun = { opts: { ...opts }, eta0: Float64Array.from(eta0), engine,
-                tx0: Float64Array.from(seeds.x), ty0: Float64Array.from(seeds.y) };
+                tx0: Float64Array.from(seeds.x), ty0: Float64Array.from(seeds.y),
+                grainSeedX: Float32Array.from(PX), grainSeedY: Float32Array.from(PY) };
     w.onmessage = ev => {
       const d = ev.data;
       if (d.gen !== undefined && (d.gen !== myGen || myGen !== gen)) return;   /* a previous run's */
@@ -2746,7 +2755,8 @@ const CELL3D = (function(){
       }
       if (d.kind === 'frame'){
         ranEngine = d.engine; ranThreads = d.threads;
-        etaBuf = d.eta; htBuf = d.ht; tracerX = d.tx; tracerY = d.ty; tracerSeededAt = d.seededAt;
+        etaBuf = d.eta; htBuf = d.ht; surfaceUxBuf = d.ux; surfaceUyBuf = d.uy;
+        tracerX = d.tx; tracerY = d.ty; tracerSeededAt = d.seededAt;
         physT = d.t; stepsDone += d.steps;
         wall += d.ms/1000; perStep = d.ms/Math.max(1, d.steps);
         haveFrame = true; dirty = true;
@@ -2771,13 +2781,17 @@ const CELL3D = (function(){
     running3d = false; haveFrame = false; err = null; gen++;
     solverEtaDisplayScale = 1; solverSlopeDisplayScale = 1;
     solverDisplayContrast = 1; solverDisplayScaleReady = false;
-    etaBuf = null; htBuf = null; tracerX = null; tracerY = null; tracerSeededAt = 0; dirty = true;
+    etaBuf = null; htBuf = null; surfaceUxBuf = null; surfaceUyBuf = null;
+    tracerX = null; tracerY = null; tracerSeededAt = 0; grainBedGen = -1; dirty = true;
   }
   function sprinkleTracers(){
     if (!worker || !vessel || !running3d || !haveFrame)
       throw new Error('The nonlinear solver is not running, so there are no tracers on its surface to re-sprinkle.');
     const seeds = seedTracers(vessel.R, NP);
+    sprinkle();
+    grainBed.reset(PX, PY, physT); grainBedGen = gen;
     worker.postMessage({ cmd: 'tracers', gen, tx: seeds.x, ty: seeds.y }, [seeds.x.buffer, seeds.y.buffer]);
+    dirty = true;
   }
   function snapshot(){
     if (err || !haveFrame || !vessel || !lastRun)
@@ -2791,8 +2805,13 @@ const CELL3D = (function(){
     return {
       provenance: { model: 'nonlinear-incompressible-free-surface-navier-stokes',
         physicalTime: physT, steps: stepsDone, engine: ranEngine,
-        parameters: { ...lastRun.opts }, initialCondition: { kind: 'first-root-bessel', m: grid.m, amplitudeM: state.experiment.seedFraction*state.depthMm/1000 }, display: 'normalized surface snapshot; image size is not solver resolution' },
+        parameters: { ...lastRun.opts }, initialCondition: { kind: 'first-root-bessel', m: grid.m, amplitudeM: state.experiment.seedFraction*state.depthMm/1000 },
+        granularLayer: grainBed.metadata(),
+        display: 'normalized fluid surface; sand positions are an independently integrated granular layer; image size is not solver resolution' },
       tracers: { x: Float64Array.from(tracerX), y: Float64Array.from(tracerY), R: frozen.R },
+      grains: { x: Float64Array.from(PX, x => (x - (CC + 0.5))*frozen.R/RR),
+                y: Float64Array.from(PY, y => (y - (CC + 0.5))*frozen.R/RR),
+                R: frozen.R, diameterM: grainBed.diameterM, model: FARADAY_GRANULAR.MODEL },
       at(rho, th){
         const r = rho*frozen.R, theta = th < 0 ? th + 2*Math.PI : th;
         const a = frozen.etaSlopeAt(r, theta);
@@ -2813,7 +2832,15 @@ const CELL3D = (function(){
         vessel.eta[e] = etaBuf[i*nth + j];
         vessel.Ht[e]  = htBuf[i*nth + j];
       }
+    vessel.t = physT;
     vessel.refreshSurfaceMetric();
+    if (!surfaceUxBuf || !surfaceUyBuf
+        || surfaceUxBuf.length !== vessel._sux.length || surfaceUyBuf.length !== vessel._suy.length)
+      throw new Error('the NS frame has no matching free-surface velocity arrays for the granular layer.');
+    vessel._sux.set(surfaceUxBuf); vessel._suy.set(surfaceUyBuf);
+    if (grainBedGen !== gen){ grainBed.reset(PX, PY, 0); grainBedGen = gen; }
+    grainBed.advance(physT, vessel, PX, PY, {
+      center: CC + 0.5, pxPerM: RR/vessel.R, wallRadius: RR - 1.5, canvasSize: GR });
     const R = vessel.R;
     for (let i = 0; i < NSZ; i++){
       if (COVER[i] <= 0){ ETA[i] = NX[i] = NY[i] = 0; continue; }
@@ -2827,12 +2854,6 @@ const CELL3D = (function(){
       const eR = gE.Hr*R, eT = gE.Hth/rr;
       ETA[i] = re;
       NX[i]  = eR*c - eT*sn;  NY[i]  = eR*sn + eT*c;
-    }
-    if (tracerX.length !== NP) throw new Error(
-      `cell3d: the solver carries ${tracerX.length} surface tracers and the ${GR} grid draws ${NP} grains.`);
-    for (let p = 0; p < NP; p++){
-      PX[p] = CC + 0.5 + RR*tracerX[p]/R;
-      PY[p] = CC + 0.5 + RR*tracerY[p]/R;
     }
     /* The raw peak over covered pixels, which is exactly what finishSurface divides
        the rasters by. Kept so a caller -- dns/check-page.mjs -- can ask what a pixel
@@ -2876,7 +2897,10 @@ const CELL3D = (function(){
      to one frame. */
   const lastFrame = () => ({ steps: stepsDone, eta: etaBuf ? Float64Array.from(etaBuf) : null,
                              tx: tracerX ? Float64Array.from(tracerX) : null, ty: tracerY ? Float64Array.from(tracerY) : null,
-                             seededAt: tracerSeededAt });
+                             ux: surfaceUxBuf ? Float64Array.from(surfaceUxBuf) : null,
+                             uy: surfaceUyBuf ? Float64Array.from(surfaceUyBuf) : null,
+                             grainX: Float32Array.from(PX), grainY: Float32Array.from(PY),
+                             granular: grainBed.metadata(), seededAt: tracerSeededAt });
   /* For dns/check-page.mjs: the row-forming workers alive -- this run's, and the previous
      run's still waiting to retire -- and this run's, to make one of them fail. */
   const threadWorkers = () => ({ live: helpers.length, retiring: retiring.length,
@@ -2898,7 +2922,7 @@ let cell3dEngine = 'cpp';
    Offered up to the cores the browser reports, and set by default to one fewer, which leaves
    the drawing a core. */
 const CELL3D_CORES = Math.max(1, Math.floor(navigator.hardwareConcurrency || 1));
-let cell3dThreads = Math.max(1, CELL3D_CORES - 1);
+let cell3dThreads = Math.min(2, CELL3D_CORES);
 {
   const counts = [...new Set([1, 2, 4, 8, CELL3D_CORES - 1, CELL3D_CORES])]
     .filter(n => n >= 1 && n <= CELL3D_CORES).sort((a, b) => a - b);
