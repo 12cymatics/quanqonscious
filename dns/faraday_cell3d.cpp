@@ -2050,11 +2050,10 @@ void cell3d_curvature(double* out){
 
 /* ---- the free surface's pressure, and the step ------------------------- */
 
-/* The effective gravity g + a cos(omega_d t). The cos is the one transcendental
-   the physics needs and it is NOT computed here: JavaScript evaluates it and sets
-   this before each step, which is what makes bit-for-bit parity achievable rather
-   than approximate -- a libm cos and V8's cos need not agree on the last bit, and
-   the whole step hangs off this number. */
+/* The effective gravity g + a cos(omega_d t). The transcendental is evaluated
+   on the JavaScript side from the active physical clock and supplied explicitly
+   before each step. This keeps the drive phase and its time input explicit; it is
+   not a requirement that separate math libraries return an identical trajectory. */
 static double gEff = CELL3D_GRAVITY_UNSET;
 void cell3d_setGravity(double g){ gEff = g; }
 double cell3d_gravity(){ return gEff; }
