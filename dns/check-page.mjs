@@ -713,6 +713,7 @@ async function checkSolverDraws(page){
   ok(c.stepsDone > 0 && c.physT > 0,
      'and it advanced the physics clock, so the solver is integrating and not idling',
      `${c.stepsDone} steps, t = ${c.physT}`);
+  await page.eval('globalThis.__firstNSFrame = Float64Array.from(CELL3D.lastFrame().eta);');
 
   /* Recompute the first pinned J_m root and the grid from the independent SI
      controls in node. The seed is an explicit initial condition; no modal or
@@ -799,6 +800,15 @@ async function checkSolverDraws(page){
      + 'its thinnest Stokes layer', deck.slice(0, 400));
 
   await page.waitFor('CELL3D.clocks().stepsDone >= 3', 120000, 'three solver steps, so the tracers have met a nonzero velocity');
+  const motion = await page.json(`(() => {
+    const a = globalThis.__firstNSFrame, b = CELL3D.lastFrame().eta;
+    let maxDelta = 0;
+    for (let i = 0; i < a.length; i++) maxDelta = Math.max(maxDelta, Math.abs(a[i] - b[i]));
+    return { maxDelta, steps: CELL3D.clocks().stepsDone, physT: CELL3D.clocks().physT };
+  })()`);
+  ok(motion.steps >= 3 && motion.physT > 0 && motion.maxDelta > 0,
+     'successive nonlinear frames contain a changing physical free surface',
+     JSON.stringify(motion));
   await page.eval(`document.querySelector('#viewSeg [data-v="sand"]').click(); true`);
   const sand = await page.json(`(() => {
     recompute();
