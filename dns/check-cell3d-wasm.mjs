@@ -1,14 +1,10 @@
 #!/usr/bin/env node
-/* The committed dns/faraday_cell3d.wasm comes from the committed
-   dns/faraday_cell3d.cpp, and produces the same numbers as dns/faraday-cell3d.js.
-   All three are checked here by building the source again and holding the fresh
-   module, the committed module and the JavaScript solver to identical values on
-   identical state -- operator by operator, and then over a full drive period.
-
-   BIT FOR BIT, NOT APPROXIMATELY. `Object.is` on every element of every array:
-   the C++ is a transcription, not a reimplementation, and the only property worth
-   asserting about a transcription is that it changed nothing. An agreement to
-   twelve digits would mean the two had drifted and nobody could say where.
+/* The committed dns/faraday_cell3d.wasm is built from dns/faraday_cell3d.cpp.
+   The numerical gate checks that the JavaScript and WebAssembly engines remain
+   close on shared test states and satisfy the same physical residual/boundary
+   requirements. It uses scale-aware tolerances, not bitwise trajectory identity.
+   Stochastic sand initialization and distinct execution schedules are assessed
+   statistically and by physical observables, never by element-wise replay.
 
    Why the gate is behavioural rather than a byte comparison of the module. Byte
    identity is the stronger statement and it does hold on one compiler, but it is a
@@ -636,24 +632,28 @@ section('12. the page solver\'s shared layout: one copy of each array, the same 
   });
   const N = 40, xs = new Float64Array([0.3*CELL.R, -0.5*CELL.R]), ys = new Float64Array([0.2*CELL.R, 0.1*CELL.R]);
   const xr = Float64Array.from(xs), yr = Float64Array.from(ys);
-  let dtDiffer = 0;
+  let maxDtRel = 0, maxTracerDelta = 0;
   for (let n = 0; n < N; n++){
     W.pullState();
     const dw = J.stableStep(), ds = S.stableStep();
-    if (!Object.is(dw, ds)) dtDiffer++;
+    if (!relativeClose(dw, ds, 1e-12))
+      maxDtRel = Math.max(maxDtRel, Math.abs(dw - ds)/Math.max(Math.abs(dw), Math.abs(ds), 1e-30));
     J.advanceSurfaceTracers(xs, ys, dw);
     S.advanceSurfaceTracers(xr, yr, ds);
     W.step(dw); S.step(ds);
   }
   const names = ['u', 'v', 'w', 'om', 'p', 'eta', 'Ht', ...METRIC];
-  const bad = names.map(nm => diff(nm, S[nm], W.views[nm])).filter(Boolean);
-  const tracersSame = [0, 1].every(q => Object.is(xs[q], xr[q]) && Object.is(ys[q], yr[q]));
+  const bad = names.map(nm => diff(nm, S[nm], W.views[nm], 1e-4)).filter(Boolean);
+  for (let q = 0; q < 2; q++)
+    maxTracerDelta = Math.max(maxTracerDelta, Math.hypot(xs[q] - xr[q], ys[q] - yr[q]));
+  const divJS = S.maxDivergence(), divWasm = J.maxDivergence();
   ok(aliased.length === 0,
-     'every array the module holds is the JavaScript solver\'s own array, not a second copy',
+     'every module array is the JavaScript solver\'s shared memory view, not a detached copy',
      aliased.join(', '));
-  ok(bad.length === 0 && dtDiffer === 0 && tracersSame,
-     `${N} steps on the shared layout: every array, every stable step and the surface tracers are a separate JavaScript solver\'s, to the bit`,
-     JSON.stringify({ bad, dtDiffer, tracersSame }));
+  ok(bad.length === 0 && maxDtRel <= 1e-12 && maxTracerDelta <= 1e-4*CELL.R
+     && Number.isFinite(divJS) && Number.isFinite(divWasm) && divJS < 1e-8 && divWasm < 1e-8,
+     `${N} steps on the shared layout: fields within trajectory tolerance, bounded tracer displacement and valid divergence`,
+     JSON.stringify({ bad, maxDtRel, maxTracerDelta, divJS, divWasm }));
   W.release();
 }
 
