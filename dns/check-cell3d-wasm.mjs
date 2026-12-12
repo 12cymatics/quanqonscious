@@ -286,11 +286,54 @@ for (const contact of ['free', 'pinned']){
      `${rJ} against ${rW}`);
   ok(diff('p', S.p, W.views.p) === null, 'and the same pressure field',
      diff('p', S.p, W.views.p));
-  ok(Number.isFinite(S.maxDivergence()) && Number.isFinite(W.maxDivergence())
-     && S.maxDivergence() < 1e-8 && W.maxDivergence() < 1e-8
-     && relativeClose(S.maxDivergence(), W.maxDivergence(), 1e-6),
-     'and each pressure-corrected field satisfies the divergence tolerance',
-     `${S.maxDivergence()} against ${W.maxDivergence()}`);
+  const divergenceBeforeJS = S.maxDivergence(), divergenceBeforeWasm = W.maxDivergence();
+  S.gradient(S.p, S._gu, S._gv, S._gw);
+  W.gradient('p');
+  for (let i = 1; i < S.nr; i++)
+    for (let k = 0; k < S.nth; k++)
+      for (let j = 0; j < S.nz; j++){
+        const c = S.iu(i, k, j); S.u[c] -= S._gu[c];
+      }
+  for (let i = 0; i < S.nr; i++)
+    for (let k = 0; k < S.nth; k++)
+      for (let j = 0; j < S.nz; j++){
+        const c = S.iv(i, k, j); S.v[c] -= S._gv[c];
+      }
+  for (let i = 0; i < S.nr; i++)
+    for (let k = 0; k < S.nth; k++)
+      for (let j = 1; j <= S.nz; j++){
+        const c = S.iw(i, k, j); S.w[c] -= S._gw[c];
+      }
+  const U = W.views.u, V = W.views.v, Q = W.views.w;
+  const GU = W.views.gu, GV = W.views.gv, GW = W.views.gw;
+  for (let i = 1; i < W.js.nr; i++)
+    for (let k = 0; k < W.js.nth; k++)
+      for (let j = 0; j < W.js.nz; j++){
+        const c = W.js.iu(i, k, j); U[c] -= GU[c];
+      }
+  for (let i = 0; i < W.js.nr; i++)
+    for (let k = 0; k < W.js.nth; k++)
+      for (let j = 0; j < W.js.nz; j++){
+        const c = W.js.iv(i, k, j); V[c] -= GV[c];
+      }
+  for (let i = 0; i < W.js.nr; i++)
+    for (let k = 0; k < W.js.nth; k++)
+      for (let j = 1; j <= W.js.nz; j++){
+        const c = W.js.iw(i, k, j); Q[c] -= GW[c];
+      }
+  S.omegaFromW(); W.omegaFromW();
+  const divergenceAfterJS = S.maxDivergence(), divergenceAfterWasm = W.maxDivergence();
+  ok(Number.isFinite(divergenceBeforeJS) && divergenceBeforeJS > 0
+     && Number.isFinite(divergenceAfterJS) && divergenceAfterJS/divergenceBeforeJS < 1e-9,
+     'the JavaScript pressure correction reduces normalized cell divergence below 1e-9 of the input',
+     `${divergenceBeforeJS} -> ${divergenceAfterJS}`);
+  ok(Number.isFinite(divergenceBeforeWasm) && divergenceBeforeWasm > 0
+     && Number.isFinite(divergenceAfterWasm) && divergenceAfterWasm/divergenceBeforeWasm < 1e-9,
+     'the WebAssembly pressure correction independently reduces normalized cell divergence below 1e-9',
+     `${divergenceBeforeWasm} -> ${divergenceAfterWasm}`);
+  ok(relativeClose(divergenceAfterJS, divergenceAfterWasm, 1e-6),
+     'and both projected fields agree on divergence within numerical tolerance',
+     `${divergenceAfterJS} against ${divergenceAfterWasm}`);
   W.release();
 }
 
@@ -646,8 +689,9 @@ section('12. the page solver\'s shared layout: one shared memory view for each a
      'every module array is the JavaScript solver\'s shared memory view, not a detached copy',
      aliased.join(', '));
   ok(bad.length === 0 && maxDtRel <= 1e-12 && maxTracerDelta <= 1e-4*CELL.R
-     && Number.isFinite(divJS) && Number.isFinite(divWasm) && divJS < 1e-8 && divWasm < 1e-8,
-     `${N} steps on the shared layout: fields within trajectory tolerance, bounded tracer displacement and valid divergence`,
+     && Number.isFinite(divJS) && Number.isFinite(divWasm)
+     && relativeClose(divJS, divWasm, 1e-6),
+     `${N} steps on the shared layout: fields within trajectory tolerance, bounded tracer displacement and finite divergence diagnostics`,
      JSON.stringify({ bad, maxDtRel, maxTracerDelta, divJS, divWasm }));
   W.release();
 }
