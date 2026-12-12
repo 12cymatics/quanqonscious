@@ -2521,7 +2521,7 @@ const CELL3D = (function(){
              while (Date.now() - t0 < sliceMs){
                if (W) W.pullState();
                S.prepareAzimuthalState(true);
-               if (W) W.pushState();
+               if (W){ W.pushState(); W.refreshMetric(); }
                dt = S.stableStep();
                S.advanceSurfaceTracers(TX, TY, dt);
                if (pool) await pool.step(dt); else E.step(dt);
@@ -2529,7 +2529,7 @@ const CELL3D = (function(){
              }
              if (W) W.pullState();
              S.prepareAzimuthalState(true);
-             if (W) W.pushState();
+             if (W){ W.pushState(); W.refreshMetric(); }
              S.surfaceVelocityCartesian();
              const src = W ? W.views : S;
              const eta = new Float64Array(src.eta), ht = new Float64Array(src.Ht);
