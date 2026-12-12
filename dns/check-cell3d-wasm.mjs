@@ -321,6 +321,11 @@ for (const contact of ['free', 'pinned']){
       for (let j = 1; j <= W.js.nz; j++){
         const c = W.js.iw(i, k, j); Q[c] -= GW[c];
       }
+  S.axisU(); W.axisU();
+  for (let k = 0; k < S.nth; k++)
+    for (let j = 0; j < S.nz; j++) S.u[S.iu(0, k, j)] = 0;
+  for (let k = 0; k < W.js.nth; k++)
+    for (let j = 0; j < W.js.nz; j++) W.views.u[W.js.iu(0, k, j)] = 0;
   S.omegaFromW(); W.omegaFromW();
   const divergenceAfterJS = S.maxDivergence(), divergenceAfterWasm = W.maxDivergence();
   ok(Number.isFinite(divergenceBeforeJS) && divergenceBeforeJS > 0
