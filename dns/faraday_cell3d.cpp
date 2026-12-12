@@ -32,9 +32,9 @@ void* memset(void* dst, int c, unsigned long n){
    fixed-size copies in the family descriptors and the stencil buffers. Supplying
    it keeps the module with NO IMPORTS AT ALL, so node and a browser both
    instantiate it with an empty import object and there is nothing to get wrong
-   between them. The gate asserts the import list is empty, because an import that
-   reappeared would be a libc call -- and a libm call is exactly what cannot be
-   bit-identical to JavaScript. */
+   between them. The gate asserts the import list is empty because the module is
+   intentionally freestanding and has no external runtime dependency. Drive
+   transcendental evaluation remains an explicit input supplied from JavaScript. */
 void* memcpy(void* dst, const void* src, unsigned long n){
   unsigned char* d = (unsigned char*)dst;
   const unsigned char* q = (const unsigned char*)src;
