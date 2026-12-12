@@ -321,7 +321,7 @@ export const PROSE_EDITS = [
   ['the paragraph for a browser without JavaScript', "\n<noscript><p>This simulator requires JavaScript. A static file preview cannot run it. Open the extracted index.html in Safari, Chrome or Firefox on your computer.</p></noscript>", ''],
   ['the startup failure\'s sentence', "    status.textContent = 'Simulation error: ' + String(error && error.message || error)\n      + '. No substitute simulation has been loaded. Reload after resolving this error.';",
    "    console.error(error);\n    status.textContent = 'simulation error';\n    status.hidden = false;"],
-  ['the sentence once the canvas draws', "\n    const status = document.getElementById('startupStatus');\n    status.textContent = 'Canvas rendering started. The active model is identified under surface drawn from. Nonlinear Navier\u2013Stokes physical time can advance much more slowly than wall time.';\n    status.style.color = 'var(--grn)';", ''],
+  ['the startup-ready sentence', "\n    const status = document.getElementById('startupStatus');\n    status.textContent = 'Interface ready. The selected model and solver status are shown below; no nonlinear result is substituted with a modal pattern.';\n    status.style.color = 'var(--grn)';", ''],
   ['the sentence while the page starts', "\ndocument.getElementById('startupStatus').textContent = 'Starting the simulator\u2026';", ''],
   ['the Navier-Stokes panel\'s opening paragraph',
    "\n  <p>The deck above decides onset from a damped Mathieu form — one amplitude equation, with\n"
