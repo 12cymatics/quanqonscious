@@ -66,6 +66,11 @@ jobs:
             git push
           fi
       - run: node tools/check_faraday_startup_browser.mjs faraday-cell
+      - name: Verify nonlinear Navier–Stokes surface animation
+        if: matrix.browser == 'chromium'
+        run: |
+          export CHROME="$(node -e "process.stdout.write(require('playwright').chromium.executablePath())")"
+          node dns/check-page.mjs
       - name: Upload the standalone Faraday simulation ZIP
         if: always() && hashFiles('faraday-cell.zip') != ''
         uses: actions/upload-artifact@v4
