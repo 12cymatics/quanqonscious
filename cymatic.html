@@ -1882,9 +1882,10 @@ document.getElementById('expBtn').addEventListener('click', async () => {
 
      It runs in a worker because a converged solve is half a minute, not a moment:
      1456 unknowns, 2580 steps per drive period, sixteen period maps. The period
-     map itself is the C++ transcription compiled to WebAssembly -- measured 33.5 s
-     against 79.1 s for the identical solve in JavaScript, a factor of 2.36,
-     returning the same |mu| to the last bit. A higher radial mode costs more
+     map itself is the C++ implementation compiled to WebAssembly -- measured 33.5 s
+     against 79.1 s for the same declared solve in JavaScript, a factor of 2.36.
+     Its numerical result is compared within the solver's declared tolerances.
+     A higher radial mode costs more
      again: m = 12, n = 3 at 277 Hz sizes to 80 x 12 and takes 132 s in C++
      against 313 s in JavaScript, extending its Krylov space to 24 before the
      leading modulus settles. Both sides of that were 1.6 times slower before the
