@@ -333,6 +333,7 @@ class FaradayCell3D {
     if (!(Number.isInteger(this.maxAzimuthalMode) && this.maxAzimuthalMode >= 0
           && this.maxAzimuthalMode <= (nth >> 1))) throw new RangeError(
       `maxAzimuthalMode = ${this.maxAzimuthalMode}: it must be an integer from 0 to the grid Nyquist mode ${nth >> 1}.`);
+    this._bandPrepared = false;
     this.contact = o.contact === undefined ? 'free' : o.contact;
     if (this.contact !== 'free' && this.contact !== 'pinned') throw new TypeError(
       `contact = ${JSON.stringify(this.contact)}: the contact line is either `
@@ -2002,18 +2003,21 @@ class FaradayCell3D {
   }
 
   prepareAzimuthalState(){
-    if (!this.projectAzimuthalModes()) return this;
-    this.refreshMetric();
-    this.omegaFromW();
-    for (let i = 0; i < this.nr; i++)
-      for (let k = 0; k < this.nth; k++){
-        const e = this.ie(i, k);
-        this.Ht[e] = this.om[this.iw(i, k, this.nz)];
-      }
+    if (this.projectAzimuthalModes()){
+      this.refreshMetric();
+      this.omegaFromW();
+      for (let i = 0; i < this.nr; i++)
+        for (let k = 0; k < this.nth; k++){
+          const e = this.ie(i, k);
+          this.Ht[e] = this.om[this.iw(i, k, this.nz)];
+        }
+    }
+    this._bandPrepared = true;
     return this;
   }
 
   step(dt){
+    this.prepareAzimuthalState();
     this.stepBegin(dt);
     this.stepExplicit();
     return this.stepFinish(dt);
@@ -2023,7 +2027,8 @@ class FaradayCell3D {
     if (!(typeof dt === 'number' && Number.isFinite(dt) && dt > 0)) throw new TypeError(
       `dt = ${dt}: a finite positive time step is required.`);
     const nr = this.nr, nth = this.nth, nz = this.nz;
-    this.prepareAzimuthalState();
+    if (!this._bandPrepared) this.prepareAzimuthalState();
+    this._bandPrepared = false;
     this.omegaFromW();
     for (let i = 0; i < nr; i++)
       for (let k = 0; k < nth; k++) this.Ht[this.ie(i, k)] = this.om[this.iw(i, k, nz)];
