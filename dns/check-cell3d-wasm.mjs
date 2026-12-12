@@ -54,8 +54,8 @@ const CELL = { R: 12.125e-3, h: 3e-3, rho: 998.2041322005837,
 
 /* A deterministic sequence, so a failure is reproducible. Its quality is
    irrelevant: it is only used to excite every degree of freedom, which is what a
-   bit-for-bit comparison needs -- a smooth field leaves most of the branches in
-   famLaplacian's boundary handling unvisited. */
+   broad numerical comparison needs -- a smooth field leaves most of the branches
+   in famLaplacian's boundary handling unvisited. */
 function rnd(seed){
   let s = seed >>> 0;
   return () => { s = (s*1664525 + 1013904223) >>> 0; return s/4294967296; };
