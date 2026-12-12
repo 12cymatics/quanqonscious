@@ -313,7 +313,7 @@ window.addEventListener('unhandledrejection', event => FARADAY_STARTUP.fail(even
     <span class="lab">navier-stokes · Floquet stability in this cell</span>
     <button id="dnsRun" class="seg" style="padding:4px 10px">run</button>
   </div>
-  <p>Optional Floquet stability analysis for the selected cell.</p>
+  <p>Optional Floquet analysis.</p>
   <div class="qgrid" id="dnsInput"></div>
   <div class="qgrid" id="dnsOut"></div>
   <p id="dnsNote"></p>
@@ -2238,9 +2238,9 @@ function updateRunStatus(clock, inputError){
     message = 'Navier–Stokes animation · ' + (clock.physT*1000).toFixed(3)
       + ' ms simulated · ' + clock.stepsDone + ' steps';
   } else if (solverRequested){
-    message = 'Starting nonlinear integration. No modal or placeholder surface is displayed while the solver has no frame.';
+    message = 'Starting Navier–Stokes solver…';
   } else {
-    message = 'Ready · General SI inputs · pinned contact line · no solver frame computed yet. Press Run 3D simulation to integrate.';
+    message = 'Ready · SI inputs · pinned contact line';
   }
   if (message !== lastRunStatus){ $('runStatus').textContent = message; lastRunStatus = message; }
   const play = $('play');
