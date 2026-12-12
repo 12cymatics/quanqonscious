@@ -153,10 +153,10 @@ try {
     + ` (fresh ${freshBytes.length}, committed ${committed.length}). Reported, not `
     + `asserted: it is a property of one compiler build.`);
 
-  /* No imports at all. An import that reappeared would be a libc call, and a libm
-     call is exactly what cannot be bit-identical to JavaScript -- which is why the
-     cos in the drive is evaluated on the JavaScript side and passed in. memset and
-     memcpy are supplied inside the module for the same reason. */
+  /* No imports at all. The module is freestanding: it does not depend on libc or
+     libm. The time-dependent drive acceleration is evaluated on the JavaScript side
+     from the active physical clock and passed into the module before each step.
+     memset and memcpy are supplied inside the module for the same reason. */
   for (const [nm, bytes] of [['committed', committed], ['fresh', freshBytes]]){
     const imports = WebAssembly.Module.imports(new WebAssembly.Module(bytes));
     ok(imports.length === 0, `the ${nm} module imports nothing`,
@@ -284,7 +284,7 @@ for (const contact of ['free', 'pinned']){
      `JavaScript: ${S.cgIters} iterations, residual ${rJ}; WebAssembly: ${W.cgIters} iterations, residual ${rW}`);
   ok(relativeClose(rJ, rW, 1e-6), 'and their achieved residuals agree within numerical tolerance',
      `${rJ} against ${rW}`);
-  ok(diff('p', S.p, W.views.p) === null, 'and the same pressure field',
+  ok(diff('p', S.p, W.views.p) === null, 'and the pressure fields agree within the declared numerical tolerance',
      diff('p', S.p, W.views.p));
   const divergenceBeforeJS = S.maxDivergence(), divergenceBeforeWasm = W.maxDivergence();
   S.gradient(S.p, S._gu, S._gv, S._gw);
