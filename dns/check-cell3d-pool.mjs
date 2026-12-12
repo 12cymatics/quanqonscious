@@ -134,9 +134,10 @@ for (const engine of ['js', 'cpp'])
           for (let k = 0; k < opts.nth; k++)
             for (let b = F.sLo; b <= F.sHi; b++){
               const c = F.idx(a, k, b);
-              const a = V.arr(name)[c], b = whole[j][c];
-              if (!Number.isFinite(a) || !Number.isFinite(b)
-                  || Math.abs(a - b) > 1e-10*Math.max(Math.abs(a), Math.abs(b), 1e-30)) n++;
+              const actual = V.arr(name)[c], reference = whole[j][c];
+              if (!Number.isFinite(actual) || !Number.isFinite(reference)
+                  || Math.abs(actual - reference)
+                     > 1e-10*Math.max(Math.abs(actual), Math.abs(reference), 1e-30)) n++;
             }
         if (n) bad.push(`${JSON.stringify(cuts)} ${name}: ${n}`);
       });
