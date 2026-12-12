@@ -6497,10 +6497,9 @@ class FaradayCell3DWasm {
     }
     if (code === 6) return 'the C++ module was asked to step without being told '
       + 'this instant\'s effective gravity. The cos in g + a cos(omega_d t) is the '
-      + 'one transcendental the physics needs and it is evaluated in JavaScript, '
-      + 'because a libm cos and V8\'s cos need not agree on the last bit and the '
-      + 'whole step hangs off that number. The module clears it after every step '
-      + 'rather than reusing the previous instant\'s.';
+      + 'one transcendental is evaluated in JavaScript from the active physical '
+      + 'clock and supplied as the effective-gravity input before the step. The '
+      + 'module clears it after every step rather than reusing the previous instant\'s.';
     if (code === 7) return 'the C++ module was given a non-positive time step.';
     if (code === 5) return 'famLaplacian: a family offers fewer than four values '
       + 'in sigma and the face derivative needs four. nz >= 4 guarantees them, so '
@@ -6509,7 +6508,7 @@ class FaradayCell3DWasm {
       + 'know. It was built from a different source than this loader expects.';
   }
 
-  /* Copy the JavaScript solver's state in, so both run on the same numbers. */
+  /* Initialize the compiled engine's state from the caller's current state. */
   pushState(){
     for (const name of CELL3D_STATE)
       if (this.views[name] !== this.js[name]) this.views[name].set(this.js[name]);
@@ -9389,7 +9388,8 @@ const CELL3D = (function(){
       + `dns/faraday_cell3d.wasm beside it; that works when the directory is served `
       + `over http and not when the file is opened directly. Either serve the `
       + `checkout, or use the single-file build, which carries the bytes inline, or `
-      + `pick the JavaScript engine -- the two give identical fields. Not falling `
+      + `pick the JavaScript engine -- both implement the same discretisation and `
+      + `are compared with numerical tolerances, not identical trajectories. Not falling `
       + `back to it silently under the C++ name.`); }
     if (!r.ok) throw new Error(
       `dns/faraday_cell3d.wasm gave ${r.status}. Build it with `

@@ -2401,7 +2401,8 @@ const CELL3D = (function(){
       + `dns/faraday_cell3d.wasm beside it; that works when the directory is served `
       + `over http and not when the file is opened directly. Either serve the `
       + `checkout, or use the single-file build, which carries the bytes inline, or `
-      + `pick the JavaScript engine -- the two give identical fields. Not falling `
+      + `pick the JavaScript engine -- both implement the same discretisation and `
+      + `are compared with numerical tolerances, not identical trajectories. Not falling `
       + `back to it silently under the C++ name.`); }
     if (!r.ok) throw new Error(
       `dns/faraday_cell3d.wasm gave ${r.status}. Build it with `
