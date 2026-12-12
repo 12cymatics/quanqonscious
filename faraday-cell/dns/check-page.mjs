@@ -532,10 +532,11 @@ async function checkPage(url, name, expectInline, clean = false){
     /* computed here, from the state probed out of the page and the mapping
        written in configFrom -- not by asking the page what to solve. */
     const t0 = Date.now();
-    /* engine 'wasm' here too: the two engines are bit-for-bit identical and
-       dns/check-disc.mjs is what asserts that. This gate's question is whether
-       the PAGE solves what node solves, so both sides run the same engine and
-       the comparison is not paying for the slower one twice. */
+    /* Engine 'wasm' here too: dns/check-disc.mjs compares the JavaScript and
+       WebAssembly period maps under normalized field-error tolerances. This gate
+       checks that the page and Node solve the same Floquet input with the same
+       engine, not that independently evaluated floating-point trajectories are
+       identical. */
     nodeRef = FLOQUET.floquetDisc({ ...c, eta0: seedFor(c), krylov: 16,
                                     engine: 'wasm', grid: undefined });
     console.log(`       node reference: |mu| = ${nodeRef.muMax.toFixed(10)} +/- `

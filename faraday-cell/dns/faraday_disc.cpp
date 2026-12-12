@@ -11,22 +11,21 @@
 // Arnoldi and the eigenvalue solve are a rounding error beside it, so they stay
 // in JavaScript and this file takes only the period map.
 //
-// HOW, AND WHY IT CAN BE TRUSTED. This is a transcription of the JavaScript, not
-// a reimplementation: same discretisation, same flux forms, same conjugate
-// gradient with the same tolerance and iteration cap, same order of operations.
-// It is compiled freestanding for wasm32 by clang -- no Emscripten, no libc --
-// and it uses only + - * / and sqrt. sqrt is an IEEE-754 exact operation and a
-// single wasm instruction, so it agrees with JavaScript's Math.sqrt to the last
-// bit. The one transcendental the physics needs, the cos in the drive
-// g + a cos(omega t), is NOT computed here: JavaScript evaluates it once per
-// step into a table and passes the table in. That is what makes bit-for-bit
-// parity with the reference achievable rather than approximate, and
-// dns/check-disc.mjs asserts it.
+// HOW, AND WHY IT CAN BE TRUSTED. This is the compiled implementation of the
+// JavaScript discretisation, using the same finite-volume fluxes and pressure
+// operator. Controlled shared-input cases compare both implementations using
+// normalized maximum/RMS error bounds; physical identities and boundary
+// conditions are checked independently.
 //
-// Nothing is approximated for speed. There is no float, no fast-math, no
-// reassociation: -ffp-contract=off keeps the compiler from fusing a multiply
-// and an add, because a fused multiply-add rounds once where JavaScript rounds
-// twice and the two would drift apart.
+// It is compiled freestanding for wasm32 by clang -- no Emscripten, no libc --
+// and uses double-precision arithmetic without fast-math or reassociation.
+// The drive acceleration g + a cos(omega t) is evaluated from the physical
+// clock on the JavaScript side and supplied as a table to this module. Keeping
+// the sampled drive explicit makes the integration interval and phase clear.
+//
+// -ffp-contract=off avoids silently changing the rounding path through fused
+// multiply-add. This is a conservative floating-point setting, not a requirement
+// that a separate execution path reproduce an identical trajectory.
 //
 // The grid is not built here either. JavaScript builds it and writes the node
 // arrays into this module's memory, so the graded-grid code has exactly one

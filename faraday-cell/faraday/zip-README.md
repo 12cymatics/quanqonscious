@@ -188,7 +188,7 @@ The solvers:
 | `faraday/kernel.js` | The linear theory: Bessel modes, viscous damping, the Kumar–Tuckerman-style threshold problem, the mode map the page draws its labels from. |
 | `dns/faraday-disc.js` | A two-dimensional axisymmetric Navier–Stokes solver, **one azimuthal mode at a time**, linear in the surface amplitude. Its Floquet growth rates are the reference the three-dimensional solver is measured against. |
 | `dns/faraday-cell3d.js` | The three-dimensional **nonlinear** solver: every azimuthal mode at once and coupled, in a domain that follows the surface. This is what the page draws. |
-| `dns/faraday_disc.cpp`, `dns/faraday_disc.wasm` | The two-dimensional solver again in C++, compiled to WebAssembly, bit for bit against the JavaScript. `dns/build-wasm.sh` rebuilds it. |
+| `dns/faraday_disc.cpp`, `dns/faraday_disc.wasm` | The two-dimensional Floquet period-map implementation in C++, compiled to WebAssembly. Fixed-input comparisons use normalized maximum/RMS field tolerances; pressure, boundary and operator checks remain separate. `dns/build-wasm.sh` rebuilds it. |
 | `dns/faraday_cell3d.cpp`, `dns/faraday_cell3d.wasm` | **The three-dimensional solver in C++**, compiled to WebAssembly. Fixed-state regression cases are compared against JavaScript with normalized maximum/RMS tolerances; per-run physics checks cover finite state, pressure residual, divergence and boundary conditions. `dns/build-wasm-cell3d.sh` rebuilds it. |
 | `dns/faraday-floquet.js`, `dns/faraday-dns.js` | The Floquet machinery and the periodic-box solver the disc one was built from. |
 | `boundary/boundarykernel.js`, `fsi/coupled-affine-benchmark.js` | A boundary-condition kernel and an exact fluid–structure benchmark in rational arithmetic. |

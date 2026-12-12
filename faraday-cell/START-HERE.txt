@@ -1,8 +1,9 @@
 Open index.html in a full desktop browser. It contains the simulator and embedded solvers.
 The default is General SI + pinned rim + nonlinear C++/WebAssembly. Press Run 3D simulation to integrate.
-The C++ engine is the exact-parity faster implementation; worker threads default to browser cores minus one.
+The JavaScript and C++ engines implement the same discretisation; fixed-state comparisons use normalized maximum/RMS tolerances, while independent stochastic runs are checked by their own physical invariants.
+Worker threads default to at most two (one on a single-core browser).
 Do not open it in a static attachment or Files preview.
 No installation or server is needed for index.html.
 The source page cymatic.html requires a local HTTP server.
-The strict-accuracy solver is much slower than real time; after its first frame the page estimates drive-period runtime from measured cost.
+The stable physical timestep depends on grid resolution and material parameters; the page reports simulated time and completed steps without accelerating the solver clock.
 See README.md for model scope, tests and numerical limitations.

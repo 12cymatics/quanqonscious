@@ -16,7 +16,8 @@
    that both represents the mode and resolves every Stokes layer is 40 x 12, which
    is 2580 steps per drive period; one Krylov-16 solve there takes 79.1 s in
    JavaScript and 33.5 s here, a factor of 2.36. A higher radial mode is dearer
-   again. That is the whole purpose: the numbers are identical, the wait is not.
+   again. Numerical comparisons use bounded field and observable errors, not
+   bit-identical trajectories across implementations.
 
    THERE IS NO SILENT FALLBACK. The caller names the engine and the result says
    which one ran. If the module cannot be loaded this refuses and says so, rather
@@ -116,18 +117,19 @@ function createDiscEngine(o){
       put(X.ptrRc(), S.rc);   put(X.ptrZc(), S.zc);
       put(X.ptrDrc(), S.drc); put(X.ptrDzc(), S.dzc);
       put(X.ptrDrf(), S.drf); put(X.ptrDzf(), S.dzf);
-      /* The drive, sampled at t = n*dt exactly. Accumulating dt instead makes
-         the map cover slightly less than one period and was what first broke
-         bit-for-bit agreement with the JavaScript. */
+      /* The drive is sampled at the physical time t = n*dt. Evaluating each
+         sample from the integer step index avoids cumulative time-addition drift
+         and defines the integration interval independently of floating-point
+         trajectory comparisons. */
       const drive = new Float64Array(steps);
       for (let n = 0; n < steps; n++)
         drive[n] = gBase + accel*Math.cos(omegaD*(n*dt));
       put(X.ptrDrive(), drive);
       /* The pressure operator's diagonal, for the Jacobi preconditioner. It
          depends on the grid and on m, so it is formed after both are in place and
-         before any step -- the same point in the sequence as the JavaScript
-         solver's constructor, and from the same two applications of the same
-         operator, so the two preconditioners are identical and the parity holds. */
+         before any step -- the factor is derived from the same discrete operator
+         definition used by the JavaScript solver. Its numerical action is checked
+         against fixed-state fixtures within the declared comparison tolerance. */
       const prep = X.prepare();
       if (prep !== 0) throw new Error(
         `faraday-disc-wasm: the pressure operator's diagonal is not negative `
