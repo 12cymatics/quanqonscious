@@ -17,9 +17,8 @@ server described below. Running from a folder does not itself accelerate the
 numerical solver. The page opens in General SI mode with the pinned contact line
 and nonlinear C++/WebAssembly Navier–Stokes engine selected. Press **Run 3D
 simulation** to start the actual integration; no modal image is substituted while
-the solver is waiting for its first frame. The compiled engine uses the same
-discretisation and arithmetic as the JavaScript reference implementation and is
-selected because it is faster. The worker count defaults to two (or one on a single-core browser) to avoid
+the solver is waiting for its first frame. The compiled engine uses the same discretisation as the JavaScript implementation.
+They are compared with numerical tolerances rather than bitwise trajectory identity. The worker count defaults to two (or one on a single-core browser) to avoid
 creating dozens of helper workers on hosts that report very high hardware thread
 counts. More workers remain selectable when the machine can use them. JavaScript remains
 available as an explicit reference engine. Modal diagnostics are a separate,
@@ -190,7 +189,7 @@ The solvers:
 | `dns/faraday-disc.js` | A two-dimensional axisymmetric Navier–Stokes solver, **one azimuthal mode at a time**, linear in the surface amplitude. Its Floquet growth rates are the reference the three-dimensional solver is measured against. |
 | `dns/faraday-cell3d.js` | The three-dimensional **nonlinear** solver: every azimuthal mode at once and coupled, in a domain that follows the surface. This is what the page draws. |
 | `dns/faraday_disc.cpp`, `dns/faraday_disc.wasm` | The two-dimensional solver again in C++, compiled to WebAssembly, bit for bit against the JavaScript. `dns/build-wasm.sh` rebuilds it. |
-| `dns/faraday_cell3d.cpp`, `dns/faraday_cell3d.wasm` | **The three-dimensional solver in C++**, likewise compiled to WebAssembly and likewise bit for bit — operator by operator and then over a whole drive period, 894 steps at 12 × 24 × 8, every element by `Object.is`. `dns/build-wasm-cell3d.sh` rebuilds it; neither needs Emscripten, only `clang` with the wasm32 target and `lld`. |
+| `dns/faraday_cell3d.cpp`, `dns/faraday_cell3d.wasm` | **The three-dimensional solver in C++**, compiled to WebAssembly. Fixed-state regression cases are compared against JavaScript with normalized maximum/RMS tolerances; per-run physics checks cover finite state, pressure residual, divergence and boundary conditions. `dns/build-wasm-cell3d.sh` rebuilds it. |
 | `dns/faraday-floquet.js`, `dns/faraday-dns.js` | The Floquet machinery and the periodic-box solver the disc one was built from. |
 | `boundary/boundarykernel.js`, `fsi/coupled-affine-benchmark.js` | A boundary-condition kernel and an exact fluid–structure benchmark in rational arithmetic. |
 
@@ -228,11 +227,11 @@ Faraday waves live on), `periods`, `frames`, `contact` (`pinned`),
 `dns/run-cell3d.mjs`, spread each step's viscous and advective terms over that
 many threads, the solver's own included. The page offers up to the number of
 cores the browser reports and starts at one fewer, which leaves the drawing a
-core. The answer is the same to the bit on any number of threads:
-`dns/check-cell3d-pool.mjs` holds it to the single-threaded step with `Object.is`
-on one to five workers in both engines, and `dns/check-page.mjs` replays the
-page's own threaded run on one thread and compares again. What changes is the
-wait, and only for the part that is divided. The pressure solve stays on one
+core. Threaded runs are compared with the serial reference using normalized maximum
+and RMS field-error bounds. The browser checks each selected run on its own
+physical frame; it does not replay a stochastic trajectory through another
+engine or require particle-by-particle identity. What changes with worker count
+is the division of the explicit radial-row work. The pressure solve stays on one
 thread: each of its iterations needs two global sums, and a page opened from a
 file has no shared memory to make those cheap.
 
@@ -242,8 +241,8 @@ the same tolerance and cap, same order of operations down to the grouping of eac
 sum, and no fused multiply-add, because an FMA rounds once where JavaScript rounds
 twice. It computes no transcendental at all: the `cos` in the drive is evaluated in
 JavaScript and passed in, which is what makes bit-for-bit parity achievable rather
-than approximate. Measured on the container this was built on, best of three: **4.0× at
-10 × 24 × 8 and 3.5× at 16 × 24 × 10**, with identical fields. If the module cannot be loaded it
+than approximate. The numerical comparison is tolerance-based; different builds and execution
+schedules are not required to produce bit-identical trajectories. If the module cannot be loaded it
 refuses and says so, rather than running the JavaScript under the C++ engine's
 name and reporting a time that means something else.
 
@@ -257,7 +256,7 @@ node run-checks.mjs             # everything
 
 `dns/check-cell3d.mjs` and `dns/check-cell3d-wasm.mjs` take minutes — the first
 integrates the solver over many grids to measure convergence orders, the second
-rebuilds the C++ and holds it to the JavaScript over a whole drive period — which
+rebuilds the C++ and checks shared-state fields against declared numerical tolerances — which
 is why `--fast` exists and why those two are the only things it leaves out. `dns/check-page.mjs` drives a real Chrome over
 the DevTools protocol; it **refuses** rather than skipping if it cannot find one,
 and `CHROME=/path/to/chrome` tells it where to look. `faraday/check-clean.mjs` reads
