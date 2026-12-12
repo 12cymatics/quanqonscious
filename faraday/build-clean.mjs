@@ -337,7 +337,7 @@ export const PROSE_EDITS = [
    + "         + `one is largest is ill conditioned, and the figure is quoted with the spread `\n"
    + "         + `across Krylov dimensions rather than to a precision it does not have. Where `\n"
    + "         + `this and the deck's Mathieu figure differ, the difference is damping the `\n"
-   + "         + `single-rate γ leaves out — chiefly the sidewall layer.`);`", ''],
+   + "         + `single-rate γ leaves out — chiefly the sidewall layer.`);", ''],
   ['the note on a state the panel cannot run', "note(`<b>Not runnable on this state:</b> `\n      + `${e.message}`);", 'console.error(e);'],
   ['the note before the first run', "\n  note('Not run yet. The renderer above is unaffected by this panel.');", ''],
   ['the Floquet panel\'s failure sentence',
