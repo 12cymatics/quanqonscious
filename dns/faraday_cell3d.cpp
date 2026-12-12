@@ -1,41 +1,20 @@
-// The nonlinear three-dimensional cell solver, in C++, compiled to WebAssembly.
+// Three-dimensional incompressible free-surface Navier–Stokes solver,
+// compiled to WebAssembly for the browser worker.
 //
-// WHY. dns/faraday-cell3d.js is the reference and it is correct, and it is also
-// what the page draws, which means its step cost is the frame rate. Measured on
-// this container: 85.6 ms a step at 16x24x10 and 64.3 ms at 10x24x8, against a
-// capillary-limited step of ~5e-5 s -- 1278x slower than real time. Nothing in
-// the discretisation can be cheapened without changing the answer, so what is
-// left is to run the same arithmetic faster.
+// The solver implements the same staggered finite-volume discretisation and
+// pressure projection as dns/faraday-cell3d.js. JavaScript constructs the graded
+// grid and supplies the instantaneous effective gravity; the compiled module
+// performs the time-step operators over the same state layout.
 //
-// HOW, AND WHY IT CAN BE TRUSTED. This is a transcription of the JavaScript, not
-// a reimplementation: same discretisation, same flux forms, same conjugate
-// gradient with the same tolerance and cap, same order of operations down to the
-// grouping of each sum. It is compiled freestanding for wasm32 by clang -- no
-// Emscripten, no libc -- and uses only + - * / and sqrt. sqrt is an IEEE-754
-// exact operation and a single wasm instruction, so it agrees with JavaScript's
-// Math.sqrt to the last bit.
+// The two implementations are checked on controlled shared-state fixtures with
+// scale-aware normalized maximum/RMS error bounds. Multi-threaded and stochastic
+// runs are judged by their own physical invariants and observable quantities;
+// no bit-identical trajectory requirement is imposed.
 //
-// The transcendentals are NOT computed here. The drive needs cos(omega t) and
-// the stability limit needs tanh; JavaScript evaluates both and passes the
-// numbers in. That is what makes bit-for-bit parity achievable rather than
-// approximate, and dns/check-cell3d-wasm.mjs asserts it on every array.
-//
-// The grid is not built here either, for the same reason it is not built in
-// faraday_disc.cpp: JavaScript builds it and writes the node arrays into this
-// module's memory, so the graded-grid code has exactly one implementation and
-// the two cannot diverge on it.
-//
-// Nothing is approximated for speed. No float, no fast-math, no reassociation:
-// -ffp-contract=off keeps the compiler from fusing a multiply and an add,
-// because an FMA rounds once where JavaScript rounds twice and the two would
-// drift apart.
-//
-// WHAT IS NOT HERE. The renderer's own chains -- `etaAt`, `etaDotAt`,
-// `etaSlopeAt`, `etaDotSlopeAt` and the extended arrays they read -- stay in
-// JavaScript, because the renderer is JavaScript and they are called once per
-// pixel per frame, not once per step. `refreshMetric` below fills every array
-// `step` reads AND those extended arrays, so the gate can compare all of them
-// and the two implementations cannot drift on any of it.
+// The transcendental drive input is evaluated in JavaScript and passed into the
+// module, which is freestanding for wasm32 and does not import libc or libm.
+// No fast-math or reassociation is enabled. The renderer's arbitrary-position
+// surface evaluators remain in JavaScript and read the state produced here.
 
 extern "C" {
 
