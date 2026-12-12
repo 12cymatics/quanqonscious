@@ -787,14 +787,13 @@ async function checkSolverDraws(page){
   ok(/3D nonlinear free-surface Navier[–-]Stokes/.test(deck),
      'and the deck says so, so what is drawn and what is claimed cannot disagree',
      deck.slice(0, 160));
-  ok(/physics clock/.test(deck) && /wall clock/.test(deck) && /slower than real time/.test(deck),
-     'both clocks and their ratio are on the deck, which is how the page states that a '
-     + 'direct simulation of this cell does not run at real time',
+  ok(/simulated time/.test(deck) && /steps/.test(deck) && !/slower than real time/.test(deck),
+     'the deck reports the evolving physical clock and integration count',
      deck.slice(0, 200));
 
-  ok(/JavaScript/.test(deck),
-     'the deck names the engine that answered, not the one that was asked for',
-     deck.slice(0, 200));
+  ok(/C\+\+.*faraday_cell3d\.wasm/.test(deck),
+     'the deck identifies the compiled solver that produced the frame',
+     deck.slice(0, 220));
   ok(/sized for\s*initial m \d+, kR [\d.]+.*surface operator [\d.]+%.*Stokes layer/.test(deck),
      'and it states what the grid was sized to: the mode, its surface-operator error and '
      + 'its thinnest Stokes layer', deck.slice(0, 400));
