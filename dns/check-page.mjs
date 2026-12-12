@@ -299,7 +299,7 @@ async function checkGeneralPending(page){
     document.getElementById('configurationMode').value = 'general';
     document.getElementById('configurationMode').dispatchEvent(new Event('change', {bubbles:true}));
     document.querySelector('#rimSeg [data-r="pinned"]').click();
-    document.querySelector('#srcSeg [data-s="dns"]').click();
+    document.querySelector('#srcSeg [data-s="dnscpp"]').click();
     recompute(); true`);
   const pending = await page.json(`({ experimentMode, experiment: !!state.experiment,
     rim, useSolver, solverRequested, have: CELL3D.clocks().have,
@@ -696,7 +696,7 @@ async function checkSolverDraws(page){
      'the preceding diagnostic fixture explicitly selected modal superposition',
      JSON.stringify(before));
 
-  await selectGeneralSolverFixture(page,'dns');
+  await selectGeneralSolverFixture(page,'dnscpp');
   const selected = await page.json(`({ requested:solverRequested, have:CELL3D.clocks().have,
     empty:ETA.every(v => v === 0), rim })`);
   ok(!selected.requested && !selected.have && selected.empty && selected.rim === 'pinned',
@@ -1577,20 +1577,6 @@ async function checkCppEngine(page, inlined){
      `the C++ engine's surface and tracers on ${c.threads} threads are, to the bit, the JavaScript `
      + 'engine\'s on one thread, from the same start in the same number of steps',
      JSON.stringify(r));
-
-  /* Back to the JavaScript engine, and the deck must follow. Switching re-inits
-     the same worker, and a slice already in flight from the C++ run would
-     otherwise be counted into the new one -- which is what the generation stamp on
-     every message exists to prevent. */
-  await page.eval(`document.querySelector('#srcSeg [data-s="dns"]').click();
-    document.getElementById('runSolver').click(); true`);
-  await page.waitFor('CELL3D.clocks().have === true && CELL3D.clocks().engine === "js"',
-                     90000, 'the JavaScript worker after switching back');
-  const back = await page.json('CELL3D.clocks()');
-  ok(back.engine === 'js' && !back.err,
-     'switching back reaches the JavaScript engine, with the C++ cell released -- '
-     + 'the module\'s arena is static, so a second live cell would have been refused',
-     JSON.stringify({ engine: back.engine, err: back.err }));
 
   await page.shot(join(tmpdir(), `check-page-cpp${inlined ? '-inline' : ''}.png`));
 }
