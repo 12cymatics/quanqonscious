@@ -232,6 +232,26 @@ for (const contact of ['free', 'pinned']){
   const { S, W } = pair(opts, 11, 2, 0.12);
   const bad = [];
 
+  /* Make the random operator fixture a physically admissible velocity field before
+     measuring projection quality: the pressure correction cannot alter the prescribed
+     axis/rim radial values or the no-slip floor value. */
+  S.axisU(); W.axisU();
+  for (let k = 0; k < S.nth; k++){
+    for (let j = 0; j < S.nz; j++){
+      S.u[S.iu(0, k, j)] = 0;
+      S.u[S.iu(S.nr, k, j)] = 0;
+    }
+  }
+  for (let i = 0; i < S.nr; i++)
+    for (let k = 0; k < S.nth; k++) S.w[S.iw(i, k, 0)] = 0;
+  for (let k = 0; k < W.js.nth; k++){
+    for (let j = 0; j < W.js.nz; j++){
+      W.views.u[W.js.iu(0, k, j)] = 0;
+      W.views.u[W.js.iu(W.js.nr, k, j)] = 0;
+    }
+  }
+  for (let i = 0; i < W.js.nr; i++)
+    for (let k = 0; k < W.js.nth; k++) W.views.w[W.js.iw(i, k, 0)] = 0;
   S.omegaFromW(); W.omegaFromW();
   bad.push(diff('omegaFromW', S.om, W.views.om));
 
