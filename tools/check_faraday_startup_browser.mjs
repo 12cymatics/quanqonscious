@@ -220,8 +220,8 @@ try {
       assert(resumedNS.stepsDone > pausedNS.stepsDone, 'resumed NS worker performs steps');
       await page.evaluate(() => CELL3D.stop());
       await page.waitForFunction(() => !CELL3D.clocks().live);
-      assert.match(await page.locator('#runStatus').innerText(), /Nonlinear solution/);
-      assert.match(await page.locator('#runStatus').innerText(), /drive period at current step cost/);
+      assert.match(await page.locator('#runStatus').innerText(), /Navier.*animation/);
+      assert.match(await page.locator('#runStatus').innerText(), /simulated.*steps/);
       await page.screenshot({ path: resolve(out, scenario.name + '-nonlinear-first-frame.png'), fullPage: true });
       await page.evaluate(() => CELL3D.stop());
       await page.waitForFunction(() => !CELL3D.clocks().live);
