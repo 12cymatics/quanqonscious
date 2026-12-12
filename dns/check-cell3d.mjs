@@ -4340,7 +4340,7 @@ section('18. the grid suggestCell3DGrid chooses, held to the direct measurement'
   };
   const direct = (c, nr, nth, nz, rStretch, zStretch) => {
     const S = new FaradayCell3D({ nr, nth, nz, ...CELL, contact: c.contact, rStretch, zStretch,
-                                  accel: 9, omegaD });
+                                  accel: 9, omegaD, maxAzimuthalMode: c.m });
     const amp = 1e-12*CELL.R;
     for (let i = 0; i < nr; i++){
       const v = amp*K.besselJ(c.m, c.k*S.rc[i]);
