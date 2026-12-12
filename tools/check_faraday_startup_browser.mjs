@@ -69,7 +69,7 @@ try {
       'the default helper count is bounded for constrained browser runtimes');
     assert.equal(await page.locator('#runSolverPrimary').isVisible(), true);
     assert.equal(await page.locator('#runSolverPrimary').isEnabled(), true);
-    assert.match(await page.locator('#runStatus').innerText(), /no solver frame computed yet/i);
+    assert.match(await page.locator('#runStatus').innerText(), /Ready.*SI inputs.*pinned contact line/i);
     assert.match(await page.locator('#solverOverlay').innerText(), /not started/i);
     if (scenario.name === 'folder-http' || scenario.name === 'folder-mobile')
       await page.screenshot({ path: resolve(out, scenario.name + '-default-nonlinear.png'), fullPage: true });
