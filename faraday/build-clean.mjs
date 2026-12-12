@@ -343,9 +343,6 @@ export const PROSE_EDITS = [
    "note(`<b>The Navier-Stokes check did not run:</b> ${err.message} Nothing is `\n"
    + "         + `reported in its place.`);",
    "console.error(err); $('dnsOut').innerHTML = cell('verdict', '<b>did not run</b>');"],
-  ['the footer',
-   "<footer>\n  General nonlinear experiments use the entered SI properties and acceleration. The paper atlas is optional comparison data and never selects nonlinear patterns. The reference reconstruction and modal diagnostic are separate visual models. Image normalization does not alter the solver field. Free-surface overturning, gas dynamics and moving contact lines are outside this solver's scope.\n"
-   + "</footer>\n", ''],
   ['the warnings',
    "  $('warnBox').innerHTML = s.warnings.map(w =>\n"
    + "    `<div class=\"warn${w.hard ? ' hard' : ''}\">${w.text}</div>`).join('');\n", ''],
