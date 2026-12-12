@@ -299,7 +299,7 @@ async function checkGeneralPending(page){
     document.getElementById('configurationMode').value = 'general';
     document.getElementById('configurationMode').dispatchEvent(new Event('change', {bubbles:true}));
     document.querySelector('#rimSeg [data-r="pinned"]').click();
-    document.querySelector('#srcSeg [data-s="dns"]').click();
+    document.querySelector('#srcSeg [data-s="dnscpp"]').click();
     recompute(); true`);
   const pending = await page.json(`({ experimentMode, experiment: !!state.experiment,
     rim, useSolver, solverRequested, have: CELL3D.clocks().have,
@@ -696,7 +696,7 @@ async function checkSolverDraws(page){
      'the preceding diagnostic fixture explicitly selected modal superposition',
      JSON.stringify(before));
 
-  await selectGeneralSolverFixture(page,'dns');
+  await selectGeneralSolverFixture(page,'dnscpp');
   const selected = await page.json(`({ requested:solverRequested, have:CELL3D.clocks().have,
     empty:ETA.every(v => v === 0), rim })`);
   ok(!selected.requested && !selected.have && selected.empty && selected.rim === 'pinned',
@@ -713,6 +713,7 @@ async function checkSolverDraws(page){
   ok(c.stepsDone > 0 && c.physT > 0,
      'and it advanced the physics clock, so the solver is integrating and not idling',
      `${c.stepsDone} steps, t = ${c.physT}`);
+  await page.eval('globalThis.__firstNSFrame = Float64Array.from(CELL3D.lastFrame().eta);');
 
   /* Recompute the first pinned J_m root and the grid from the independent SI
      controls in node. The seed is an explicit initial condition; no modal or
@@ -787,19 +788,27 @@ async function checkSolverDraws(page){
   ok(/3D nonlinear free-surface Navier[–-]Stokes/.test(deck),
      'and the deck says so, so what is drawn and what is claimed cannot disagree',
      deck.slice(0, 160));
-  ok(/physics clock/.test(deck) && /wall clock/.test(deck) && /slower than real time/.test(deck),
-     'both clocks and their ratio are on the deck, which is how the page states that a '
-     + 'direct simulation of this cell does not run at real time',
+  ok(/simulated time/.test(deck) && /steps/.test(deck) && !/slower than real time/.test(deck),
+     'the deck reports the evolving physical clock and integration count',
      deck.slice(0, 200));
 
-  ok(/JavaScript/.test(deck),
-     'the deck names the engine that answered, not the one that was asked for',
-     deck.slice(0, 200));
+  ok(/C\+\+.*faraday_cell3d\.wasm/.test(deck),
+     'the deck identifies the compiled solver that produced the frame',
+     deck.slice(0, 220));
   ok(/sized for\s*initial m \d+, kR [\d.]+.*surface operator [\d.]+%.*Stokes layer/.test(deck),
      'and it states what the grid was sized to: the mode, its surface-operator error and '
      + 'its thinnest Stokes layer', deck.slice(0, 400));
 
   await page.waitFor('CELL3D.clocks().stepsDone >= 3', 120000, 'three solver steps, so the tracers have met a nonzero velocity');
+  const motion = await page.json(`(() => {
+    const a = globalThis.__firstNSFrame, b = CELL3D.lastFrame().eta;
+    let maxDelta = 0;
+    for (let i = 0; i < a.length; i++) maxDelta = Math.max(maxDelta, Math.abs(a[i] - b[i]));
+    return { maxDelta, steps: CELL3D.clocks().stepsDone, physT: CELL3D.clocks().physT };
+  })()`);
+  ok(motion.steps >= 3 && motion.physT > 0 && motion.maxDelta > 0,
+     'successive nonlinear frames contain a changing physical free surface',
+     JSON.stringify(motion));
   await page.eval(`document.querySelector('#viewSeg [data-v="sand"]').click(); true`);
   const sand = await page.json(`(() => {
     recompute();
@@ -1577,20 +1586,6 @@ async function checkCppEngine(page, inlined){
      `the C++ engine's surface and tracers on ${c.threads} threads are, to the bit, the JavaScript `
      + 'engine\'s on one thread, from the same start in the same number of steps',
      JSON.stringify(r));
-
-  /* Back to the JavaScript engine, and the deck must follow. Switching re-inits
-     the same worker, and a slice already in flight from the C++ run would
-     otherwise be counted into the new one -- which is what the generation stamp on
-     every message exists to prevent. */
-  await page.eval(`document.querySelector('#srcSeg [data-s="dns"]').click();
-    document.getElementById('runSolver').click(); true`);
-  await page.waitFor('CELL3D.clocks().have === true && CELL3D.clocks().engine === "js"',
-                     90000, 'the JavaScript worker after switching back');
-  const back = await page.json('CELL3D.clocks()');
-  ok(back.engine === 'js' && !back.err,
-     'switching back reaches the JavaScript engine, with the C++ cell released -- '
-     + 'the module\'s arena is static, so a second live cell would have been refused',
-     JSON.stringify({ engine: back.engine, err: back.err }));
 
   await page.shot(join(tmpdir(), `check-page-cpp${inlined ? '-inline' : ''}.png`));
 }

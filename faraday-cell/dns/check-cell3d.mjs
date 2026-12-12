@@ -4340,7 +4340,7 @@ section('18. the grid suggestCell3DGrid chooses, held to the direct measurement'
   };
   const direct = (c, nr, nth, nz, rStretch, zStretch) => {
     const S = new FaradayCell3D({ nr, nth, nz, ...CELL, contact: c.contact, rStretch, zStretch,
-                                  accel: 9, omegaD });
+                                  accel: 9, omegaD, maxAzimuthalMode: c.m });
     const amp = 1e-12*CELL.R;
     for (let i = 0; i < nr; i++){
       const v = amp*K.besselJ(c.m, c.k*S.rc[i]);
@@ -4595,6 +4595,67 @@ section('20. the surface the page draws from is the solver\'s own, without its v
   }
 }
 
+
+section('21. the 3D state stays inside its resolved angular Galerkin band');
+{
+  const nth = 32, maxMode = 3, L = nth >> 1;
+  const S = new FaradayCell3D({ nr: 12, nth, nz: 6, ...CELL,
+    rStretch: 0, zStretch: 0, contact: 'pinned', maxAzimuthalMode: maxMode });
+  const signal = k => Math.cos(2*Math.PI*2*k/nth) + 0.25*Math.cos(2*Math.PI*8*k/nth);
+  for (let i = 0; i <= S.nr; i++)
+    for (let k = 0; k < nth; k++)
+      for (let j = 0; j < S.nz; j++)
+        S.u[S.iu(i,k,j)] = i === S.nr ? 0 : signal(k);
+  for (let i = 0; i < S.nr; i++)
+    for (let k = 0; k < nth; k++)
+      for (let j = 0; j < S.nz; j++)
+        S.v[S.iv(i,k,j)] = signal(k);
+  for (let i = 0; i < S.nr; i++)
+    for (let k = 0; k < nth; k++)
+      for (let j = 0; j <= S.nz; j++)
+        S.w[S.iw(i,k,j)] = j === 0 ? 0 : signal(k);
+  for (let i = 0; i < S.nr; i++)
+    for (let k = 0; k < nth; k++)
+      S.eta[S.ie(i,k)] = signal(k);
+  const amplitude = (A, base, stride, m) => {
+    let re = 0, im = 0;
+    for (let k = 0; k < nth; k++){
+      const a = 2*Math.PI*m*k/nth, v = A[base + k*stride];
+      re += v*Math.cos(a); im += v*Math.sin(a);
+    }
+    return 2*Math.hypot(re, im)/nth;
+  };
+  const checkLine = (A, base, stride) => ({
+    low: amplitude(A, base, stride, 2),
+    high: amplitude(A, base, stride, 8)
+  });
+  S.projectAzimuthalModes();
+  const lines = [
+    checkLine(S.u, S.iu(4,0,2), S.nz),
+    checkLine(S.v, S.iv(5,0,3), S.nz),
+    checkLine(S.w, S.iw(6,0,2), S.nz + 1),
+    checkLine(S.eta, S.ie(7,0), 1)
+  ];
+  const lowError = Math.max(...lines.map(x => Math.abs(x.low - 1)));
+  const highLeak = Math.max(...lines.map(x => x.high));
+  const wallU = Math.max(...Array.from({length:nth}, (_,k) =>
+    Math.abs(S.u[S.iu(S.nr,k,2)])));
+  const floorW = Math.max(...Array.from({length:nth}, (_,k) =>
+    Math.abs(S.w[S.iw(6,k,0)])));
+  ok(lowError < 2e-12 && highLeak < 2e-12 && wallU === 0 && floorW === 0,
+     'the FFT projection preserves m=2, removes m=8 from u/v/w/eta, and retains no-penetration/no-slip zero rows',
+     JSON.stringify({ lines, lowError, highLeak, wallU, floorW }));
+
+  const base = { nr: 12, nth: 32, nz: 6, ...CELL, rStretch: 0, zStretch: 0,
+                 contact: 'pinned' };
+  const resolved = new FaradayCell3D({ ...base, maxAzimuthalMode: 3 });
+  const nyquist = new FaradayCell3D({ ...base, maxAzimuthalMode: 16 });
+  const ratio = resolved.stableStep()/nyquist.stableStep();
+  ok(resolved.maxAzimuthalMode === 3 && ratio > 2,
+     'the explicit capillary/viscous stability limit follows the resolved band rather than the grid Nyquist',
+     JSON.stringify({ ratio, resolvedDt: resolved.stableStep(), nyquistDt: nyquist.stableStep() }));
+}
+ 
 console.log('\n' + '-'.repeat(66));
 if (failures.length){
   console.log(`${pass} passed, ${failures.length} FAILED\n`);
