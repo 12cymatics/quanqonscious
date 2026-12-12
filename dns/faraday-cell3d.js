@@ -152,14 +152,16 @@ function cell3dFft(xr, xi, yr, yi, L, nb, fac, C, S, sign, ar, ai){
   return [xr, xi];
 }
 
-function cell3dGridLimits(drMin, dzMin, Hmin, rc0, nth, dth, g, accel, gamma, rho, nu){
+function cell3dGridLimits(drMin, dzMin, Hmin, rc0, nth, dth, g, accel, gamma, rho, nu, maxAzimuthalMode){
   const kr2 = 4/(drMin*drMin), kz2 = 4/(dzMin*dzMin);
-  const mMax = nth >> 1, ka2 = (mMax*mMax)/(rc0*rc0);
+  const mMax = maxAzimuthalMode === undefined ? (nth >> 1)
+    : Math.max(0, Math.min(nth >> 1, Math.floor(maxAzimuthalMode)));
+  const ka2 = (mMax*mMax)/(rc0*rc0);
   const kSurf2 = kr2 + ka2, kSurf = Math.sqrt(kSurf2);
   const gEff = g + Math.abs(accel);
   const omegaSurf = Math.sqrt((gEff*kSurf + gamma*kSurf2*kSurf/rho)*Math.tanh(kSurf*Hmin));
   return { capillary: 2/omegaSurf, viscous: 2/(nu*(kr2 + kz2 + ka2)),
-           gravity: Math.min(drMin, rc0*dth)/Math.sqrt(gEff*Hmin), kr2, kz2, ka2 };
+           gravity: Math.min(drMin, rc0*dth)/Math.sqrt(gEff*Hmin), kr2, kz2, ka2, maxAzimuthalMode: mMax };
 }
 
 const CELL3D_SIZE_NR = [24, 32, 40, 48, 64, 80, 96, 128, 160, 192, 256];
@@ -265,13 +267,14 @@ function suggestCell3DGrid(o){
         const layers = { floor: delta/(h*dsc[0]), surface: delta/(h*dsc[nz-1]),
                          rim: delta/P.drc[nr-1] };
         const thinnest = Math.min(layers.floor, layers.surface, layers.rim);
+        const maxAzimuthalMode = modes.reduce((m, mode) => Math.max(m, mode.m), 0);
         const L = cell3dGridLimits(drMin, dzMin, h, P.rc[0], nth, 2*Math.PI/nth, g, accel,
-                                   gamma, rho, nu);
+                                   gamma, rho, nu, maxAzimuthalMode);
         const dt = 0.4*Math.min(L.capillary, L.viscous, L.gravity);
         const cells = nr*nth*nz, stepsPerPeriod = period/dt;
         const rec = { nr, nth, nz, rStretch, zStretch, err, worst, layers, thinnest,
                       layersOk: thinnest >= layerCells, surfaceOk: true, dt, cells,
-                      stepsPerPeriod, work: cells*stepsPerPeriod };
+                      maxAzimuthalMode, stepsPerPeriod, work: cells*stepsPerPeriod };
         tried.push(rec);
         if (rec.layersOk && (!best || rec.work < best.work)) best = rec;
         if (!closest || !closest.surfaceOk || (!closest.layersOk && thinnest > closest.thinnest))
@@ -326,6 +329,10 @@ class FaradayCell3D {
     if (this.g < 0) throw new RangeError('g must be non-negative.');
     this.accel = o.accel === undefined ? 0 : requireFinite(o.accel, 'accel');
     this.omegaD = o.omegaD === undefined ? 0 : requireFinite(o.omegaD, 'omegaD');
+    this.maxAzimuthalMode = o.maxAzimuthalMode === undefined ? (nth >> 1) : o.maxAzimuthalMode;
+    if (!(Number.isInteger(this.maxAzimuthalMode) && this.maxAzimuthalMode >= 0
+          && this.maxAzimuthalMode <= (nth >> 1))) throw new RangeError(
+      `maxAzimuthalMode = ${this.maxAzimuthalMode}: it must be an integer from 0 to the grid Nyquist mode ${nth >> 1}.`);
     this.contact = o.contact === undefined ? 'free' : o.contact;
     if (this.contact !== 'free' && this.contact !== 'pinned') throw new TypeError(
       `contact = ${JSON.stringify(this.contact)}: the contact line is either `
@@ -460,6 +467,12 @@ class FaradayCell3D {
     this._ry4 = new Float64Array(4);
     this._tx4 = new Float64Array(4);
     this._ty4 = new Float64Array(4);
+    /* Reusable packed-real FFT workspaces for the angular Galerkin projection. */
+    const nBand = nth >> 1;
+    this._bandXR = new Float64Array(nBand); this._bandXI = new Float64Array(nBand);
+    this._bandYR = new Float64Array(nBand); this._bandYI = new Float64Array(nBand);
+    this._bandAR = new Float64Array(1); this._bandAI = new Float64Array(1);
+    this._bandHC = new Float64Array(nBand + 1); this._bandHS = new Float64Array(nBand + 1);
     this._hA = new Float64Array(3);
     this._hB = new Float64Array(3);
 
@@ -1937,6 +1950,69 @@ class FaradayCell3D {
     return out;
   }
 
+  /* Project each radial/vertical line onto the angular Fourier band the grid was
+     sized to resolve. Nonlinear products are formed on the oversampled theta grid;
+     the state is returned to this Galerkin space before the next step. */
+  projectAzimuthalModes(){
+    const nth = this.nth, L = nth >> 1, M = this.maxAzimuthalMode;
+    if (M >= L) return false;
+    const XR = this._bandXR, XI = this._bandXI, YR = this._bandYR, YI = this._bandYI;
+    const AR = this._bandAR, AI = this._bandAI, HC = this._bandHC, HS = this._bandHS;
+    const fac = this._pcFactors, C = this.twc, Sn = this.tws;
+    const filter = (A, nr, stride) => {
+      for (let i = 0; i < nr; i++)
+        for (let j = 0; j < stride; j++){
+          const base = i*nth*stride + j;
+          for (let n = 0; n < L; n++){
+            XR[n] = A[base + (2*n)*stride];
+            XI[n] = A[base + (2*n + 1)*stride];
+          }
+          const forward = cell3dFft(XR, XI, YR, YI, L, 1, fac, C, Sn, -1, AR, AI);
+          const ZR = forward[0], ZI = forward[1];
+          for (let m = 0; m <= L; m++){
+            const a = m === L ? 0 : m, b = m === 0 ? 0 : L - m;
+            const real = m === 0 || m === L;
+            const er = (ZR[a] + ZR[b])/2, ei = (ZI[a] - ZI[b])/2;
+            const or = (ZI[a] + ZI[b])/2, oi = (ZR[b] - ZR[a])/2;
+            HC[m] = m <= M ? er + (or*C[m] + oi*Sn[m]) : 0;
+            HS[m] = real || m > M ? 0 : -(ei + (oi*C[m] - or*Sn[m]));
+          }
+          for (let m = 0; m < L; m++){
+            const b = L - m, c = C[m], sn = Sn[m];
+            const x1r = HC[m], x1i = m === 0 ? 0 : -HS[m];
+            const x2r = HC[b], x2i = b === L ? 0 : -HS[b];
+            const er = (x1r + x2r)/2, ei = (x1i - x2i)/2;
+            const dr = (x1r - x2r)/2, di = (x1i + x2i)/2;
+            const or = dr*c - di*sn, oi = dr*sn + di*c;
+            XR[m] = er - oi; XI[m] = ei + or;
+          }
+          const inverse = cell3dFft(XR, XI, YR, YI, L, 1, fac, C, Sn, 1, AR, AI);
+          const FR = inverse[0], FI = inverse[1];
+          for (let n = 0; n < L; n++){
+            A[base + (2*n)*stride] = FR[n]/L;
+            A[base + (2*n + 1)*stride] = FI[n]/L;
+          }
+        }
+    };
+    filter(this.u, this.nr + 1, this.nz);
+    filter(this.v, this.nr, this.nz);
+    filter(this.w, this.nr, this.nz + 1);
+    filter(this.eta, this.nr, 1);
+    return true;
+  }
+
+  prepareAzimuthalState(){
+    if (!this.projectAzimuthalModes()) return this;
+    this.refreshMetric();
+    this.omegaFromW();
+    for (let i = 0; i < this.nr; i++)
+      for (let k = 0; k < this.nth; k++){
+        const e = this.ie(i, k);
+        this.Ht[e] = this.om[this.iw(i, k, this.nz)];
+      }
+    return this;
+  }
+
   step(dt){
     this.stepBegin(dt);
     this.stepExplicit();
@@ -1947,6 +2023,7 @@ class FaradayCell3D {
     if (!(typeof dt === 'number' && Number.isFinite(dt) && dt > 0)) throw new TypeError(
       `dt = ${dt}: a finite positive time step is required.`);
     const nr = this.nr, nth = this.nth, nz = this.nz;
+    this.prepareAzimuthalState();
     this.omegaFromW();
     for (let i = 0; i < nr; i++)
       for (let k = 0; k < nth; k++) this.Ht[this.ie(i, k)] = this.om[this.iw(i, k, nz)];
@@ -2053,7 +2130,7 @@ class FaradayCell3D {
         for (let j = 0; j < nz; j++) dzMin = Math.min(dzMin, H*this.dsc[j]);
       }
     const L = cell3dGridLimits(drMin, dzMin, Hmin, this.rc[0], nth, this.dth, this.g,
-                               this.accel, this.gamma, this.rho, this.nu);
+                               this.accel, this.gamma, this.rho, this.nu, this.maxAzimuthalMode);
 
     let adv = 0;
     for (let i = 0; i < nr; i++)
