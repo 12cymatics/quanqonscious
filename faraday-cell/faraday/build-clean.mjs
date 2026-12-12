@@ -327,6 +327,7 @@ export const PROSE_EDITS = [
    "\n  <p id=\"dnsNote\"></p>", ''],
   ['the writer of that note',
    "\n  const note = t => { $('dnsNote').innerHTML = t; };", ''],
+  ['the empty note clear after the Floquet panel is constructed', "\n  note('');\n", ''],
   ['the projected-time note', "note(`Projected ${projected < 90 ? projected.toFixed(0) + ' s'\n             : (projected/60).toFixed(1) + ' min'} for ${krylov} period maps on `\n         + `${g.stateSize} unknowns at ${g.stepsPerPeriod} steps each, `\n         + `from twenty steps timed on this machine just now. Running in a worker; `\n         + `the renderer above is unaffected.`);", ''],
   ['the note under the Floquet result',
    "      note(`Growth is ln|μ| over one drive period, from the eigenvalues of the period `\n"
@@ -393,7 +394,7 @@ export const REMOVED_PROSE = [
   'saving unavailable in this view', "'saves to disk'", "'export failed: '",
   'sized to the mode when you press run', 'The Navier-Stokes check did not run',
   'Not run yet. The renderer above', 'twenty steps timed on this machine',
-  'Growth is ln|μ| over one drive period', 'Not runnable on this state', 'id="dnsNote"',
+  'Growth is ln|μ| over one drive period', 'Not runnable on this state', "note('');", 'id="dnsNote"',
   "s.warnings.map(w", ' g/mV — ${dc.source}', 'title="${t}"'
 ];
 
