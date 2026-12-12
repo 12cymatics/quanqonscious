@@ -1359,16 +1359,10 @@ async function checkGpuRender(page, label){
   await checkGpuContextRecovery(page, label);
 }
 
-/* The solver's explicit terms over several threads, and the answer the same
-   to the bit as one thread's.
-   .
-   dns/check-cell3d-pool.mjs holds the pool to step() over node's worker threads. This asks the
-   page's own version of the question, through the page's own transport -- workers it builds
-   from blobs, MessagePorts it hands the solver's worker -- and in the single-file build too,
-   from file://, where a worker that could not be built would show. The check replays the run
-   in the page on ONE JavaScript thread from the same start for the same number of steps the
-   frame reports, and compares the surface element by element with Object.is. Not a tolerance:
-   any difference at all is a pool that changed the answer. */
+/* The solver's explicit terms over several threads. The pool is checked through the page's
+   own worker/blob/MessagePort transport. Each independent run is assessed using its own
+   finite surface, in-cell tracer and progression metrics; stochastic trajectories are not
+   replayed through a different engine for bitwise comparison. */
 async function inspectRunFrame(page){
   return page.json(`(() => {
     const run = CELL3D.lastRun(), f = CELL3D.lastFrame();
@@ -1426,7 +1420,7 @@ async function checkSolverThreads(page, label){
    own init after the newer one's, and the page sat at "solver starting" for good. Three starts
    in one breath must end in ONE run, with exactly that run's workers alive -- counted from
    every worker the page made and every one it ended, so a worker no list holds any more still
-   shows -- and that run's surface the one-thread replay's to the bit. */
+   shows -- and that run's own physical surface satisfies the per-run validity gates. */
 async function checkStartRace(page){
   section('three runs asked for at once');
   await page.eval('(CELL3D.start(state), CELL3D.start(state), CELL3D.start(state), 0)');
