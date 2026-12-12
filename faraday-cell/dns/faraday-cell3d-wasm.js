@@ -168,11 +168,9 @@ class FaradayCell3DWasm {
     /* THE CLOCK LIVES HERE, not on this.js, and that is not a detail. The drive's
        cos is evaluated in JavaScript against it, so if the clock were a field of
        the JavaScript solver then anything else that stepped that solver -- a gate
-       comparing the two, most obviously -- would advance the time this module
-       reads and the two would silently run at different instants of the drive.
-       Measured while writing the gate: forty driven steps agreed bit for bit
-       undriven and diverged to 1e-1 relative driven, entirely from that shared
-       counter. pullState() copies it across when the caller wants it there. */
+       comparing them without synchronizing the clocks would advance the time this
+       module reads and make the drive phases differ. The module therefore owns its
+       physical clock; pullState() copies it to the JavaScript view when requested. */
     this.t = this.js.t;
     this.inst = instantiateCell3dWasm(options.bytes);
     const X = this.inst.exports;
