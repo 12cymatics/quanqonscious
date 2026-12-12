@@ -254,8 +254,7 @@ window.addEventListener('unhandledrejection', event => FARADAY_STARTUP.fail(even
       <span class="lab">surface</span>
       <div class="seg" id="srcSeg">
         <button data-s="modal" aria-pressed="false">modal diagnostic</button>
-        <button data-s="dns" aria-pressed="false">3D N-S (JS)</button>
-        <button data-s="dnscpp" aria-pressed="true">3D N-S (C++)</button>
+        <button data-s="dnscpp" aria-pressed="true">3D Navier–Stokes</button>
       </div>
     </div>
     <div class="fld">
@@ -314,21 +313,12 @@ window.addEventListener('unhandledrejection', event => FARADAY_STARTUP.fail(even
     <span class="lab">navier-stokes · Floquet stability in this cell</span>
     <button id="dnsRun" class="seg" style="padding:4px 10px">run</button>
   </div>
-  <p>The deck above decides onset from a damped Mathieu form — one amplitude equation, with
-  all the viscous damping folded into a single rate γ. This solves the incompressible
-  Navier–Stokes equations instead, linearised about the flat layer <b>in this disc</b>: the
-  same radius, depth, water and drive, with no slip on the floor and the sidewall, the full
-  normal-stress balance at the free surface, and the contact line as the control above sets
-  it. It integrates one drive period and takes the eigenvalues of that period map; |μ| &gt; 1
-  is growth. Nothing is assumed about the damping — the viscosity enters as the diffusion
-  term and the boundary layers are resolved by a graded grid.</p>
+  <p>Optional Floquet stability analysis for the selected cell.</p>
   <div class="qgrid" id="dnsInput"></div>
   <div class="qgrid" id="dnsOut"></div>
   <p id="dnsNote"></p>
 </div>
-<footer>
-  General nonlinear experiments use the entered SI properties and acceleration. The paper atlas is optional comparison data and never selects nonlinear patterns. The reference reconstruction and modal diagnostic are separate visual models. Image normalization does not alter the solver field. Free-surface overturning, gas dynamics and moving contact lines are outside this solver's scope.
-</footer>
+
 </div>
 <script src="faraday/kernel.js"></script>
 <script id="renderGl" src="faraday/render-gl.js"></script>
@@ -1102,16 +1092,14 @@ function paintDeck(){
       ['contact line', e.contact === 'pinned' ? 'pinned; no-slip floor and wall' : 'free — nonlinear law unsupported'],
       ['initial displacement', `J_${e.seedMode} first-root profile; amplitude ${e.seedFraction*e.depthMm/1000} m`],
       ['initial velocity', 'zero'],
-      ['status', c.err ? `failed: ${c.err}` : c.have ? 'solver frame available' : solverRequested ? 'starting' : 'not started'],
-      ['physics clock', `${(c.physT*1000).toFixed(3)} ms`], ['wall clock', `${c.wall.toFixed(3)} s`],
-      ['ratio', c.physT > 0 ? `${c.ratio.toFixed(1)}× slower than real time · ${c.perStep.toFixed(1)} ms a step` : 'not measured'],
-      ['steps taken', `${c.stepsDone}`],
+      ['status', c.err ? `failed: ${c.err}` : c.have ? 'animating' : solverRequested ? 'starting' : 'ready'],
+      ['simulated time', `${(c.physT*1000).toFixed(3)} ms`],
+      ['steps', `${c.stepsDone}`],
       ['solver', c.engine === 'cpp' ? 'C++ · faraday_cell3d.wasm' : c.engine === 'js' ? 'JavaScript' : `requested ${cell3dEngine}; not running`],
       ['solver threads', c.threads ? `${c.threads} thread${c.threads === 1 ? '' : 's'}` : 'not running'],
       ['drawn on', renderEngine === 'gpu' ? 'GPU drawing only · WebGL2' : 'CPU · canvas 2D'],
       ['display', c.have ? `colour scale is the surface's own peak |η| = ${c.peak.toExponential(4)} m this frame; no reference-paper weighting` : 'no frame yet'],
-      ['sand', 'independent DEM grains: NS surface drag + projected gravity + grain contacts'],
-      ['modal thresholds', 'not computed; select modal diagnostic separately']
+      ['sand', 'independent DEM grains driven by the NS surface and grain contacts']
     ];
     if (c.grid){
       rows.push(['grid', `${c.grid.nr} × ${c.grid.nth} × ${c.grid.nz} = ${c.grid.nr*c.grid.nth*c.grid.nz} cells`]);
@@ -2233,7 +2221,7 @@ document.getElementById('expBtn').addEventListener('click', async () => {
         c.k, c.omegaD, c.contact].join('|') ? sized.grid : null); }
     catch (e){ $('dnsInput').innerHTML = ''; note(`<b>Not runnable on this state:</b> `
       + `${e.message}`); } };
-  note('Not run yet. The renderer above is unaffected by this panel.');
+  note('');
 })();
 
 let lastBuild = -1;
@@ -2247,15 +2235,8 @@ function updateRunStatus(clock, inputError){
   } else if (clock.err){
     message = 'Nonlinear solver failed: ' + clock.err;
   } else if (clock.have){
-    const periodSteps = clock.grid?.stepsPerPeriod;
-    const periodHours = Number.isFinite(periodSteps) && periodSteps > 0 && clock.perStep > 0
-      ? periodSteps*clock.perStep/3600000 : null;
-    const periodEstimate = periodHours === null ? '' : ' · ≈ ' +
-      (periodHours >= 1 ? periodHours.toFixed(1) + ' h' : (periodHours*60).toFixed(1) + ' min')
-      + '/drive period at current step cost';
-    message = 'Nonlinear solution · ' + (clock.physT*1000).toFixed(3) + ' ms physical time · '
-      + clock.stepsDone + ' steps · ' + clock.perStep.toFixed(1) + ' ms/step wall time'
-      + periodEstimate;
+    message = 'Navier–Stokes animation · ' + (clock.physT*1000).toFixed(3)
+      + ' ms simulated · ' + clock.stepsDone + ' steps';
   } else if (solverRequested){
     message = 'Starting nonlinear integration. No modal or placeholder surface is displayed while the solver has no frame.';
   } else {
@@ -2539,12 +2520,16 @@ const CELL3D = (function(){
              const t0 = Date.now(); let n = 0;
              while (Date.now() - t0 < sliceMs){
                if (W) W.pullState();
+               S.prepareAzimuthalState(true);
+               if (W) W.pushState();
                dt = S.stableStep();
                S.advanceSurfaceTracers(TX, TY, dt);
                if (pool) await pool.step(dt); else E.step(dt);
                n++; stepN++;
              }
              if (W) W.pullState();
+             S.prepareAzimuthalState(true);
+             if (W) W.pushState();
              S.surfaceVelocityCartesian();
              const src = W ? W.views : S;
              const eta = new Float64Array(src.eta), ht = new Float64Array(src.Ht);
@@ -2693,6 +2678,7 @@ const CELL3D = (function(){
     }
     const opts = { nr: size.nr, nth: size.nth, nz: size.nz,
                    rStretch: size.rStretch, zStretch: size.zStretch,
+                   maxAzimuthalMode: size.maxAzimuthalMode,
                    R, h, ...water, g: st.gravity,
                    accel: st.accelAssumed, omegaD: 2*Math.PI*freq,
                    contact: pinned ? 'pinned' : 'free' };
@@ -2700,7 +2686,8 @@ const CELL3D = (function(){
     Object.assign(vessel, { rho: opts.rho, nu: opts.nu, g: opts.g, accel: opts.accel,
       omegaD: opts.omegaD, _sux: new Float64Array(vessel.NE), _suy: new Float64Array(vessel.NE) });
     grid = { nr: vessel.nr, nth: vessel.nth, nz: opts.nz, m, kR: kTest*R, band, worst: size.worst,
-             err: size.err, thinnest: size.thinnest, stepsPerPeriod: size.stepsPerPeriod };
+             err: size.err, thinnest: size.thinnest, maxAzimuthalMode: opts.maxAzimuthalMode,
+             stepsPerPeriod: size.stepsPerPeriod };
     const profile = r => FARADAY_KERNEL.besselJ(m, root*r/R);
     const eta0 = seed(vessel, m, profile, e.seedFraction*h);
     /* Fetched on the page rather than in the worker: a worker has no `require` and
