@@ -243,10 +243,9 @@ class FaradayCell3DWasm {
     }
     if (code === 6) return 'the C++ module was asked to step without being told '
       + 'this instant\'s effective gravity. The cos in g + a cos(omega_d t) is the '
-      + 'one transcendental the physics needs and it is evaluated in JavaScript, '
-      + 'because a libm cos and V8\'s cos need not agree on the last bit and the '
-      + 'whole step hangs off that number. The module clears it after every step '
-      + 'rather than reusing the previous instant\'s.';
+      + 'one transcendental is evaluated in JavaScript from the active physical '
+      + 'clock and supplied as the effective-gravity input before the step. The '
+      + 'module clears it after every step rather than reusing the previous instant\'s.';
     if (code === 7) return 'the C++ module was given a non-positive time step.';
     if (code === 5) return 'famLaplacian: a family offers fewer than four values '
       + 'in sigma and the face derivative needs four. nz >= 4 guarantees them, so '
@@ -255,7 +254,7 @@ class FaradayCell3DWasm {
       + 'know. It was built from a different source than this loader expects.';
   }
 
-  /* Copy the JavaScript solver's state in, so both run on the same numbers. */
+  /* Initialize the compiled engine's state from the caller's current state. */
   pushState(){
     for (const name of CELL3D_STATE)
       if (this.views[name] !== this.js[name]) this.views[name].set(this.js[name]);
