@@ -1,18 +1,15 @@
 #!/usr/bin/env node
 /* The committed dns/faraday_cell3d.wasm is built from dns/faraday_cell3d.cpp.
    The numerical gate checks that the JavaScript and WebAssembly engines remain
-   close on shared test states and satisfy the same physical residual/boundary
-   requirements. It uses scale-aware tolerances, not bitwise trajectory identity.
+   within declared error bounds on shared test states and satisfy per-run physical
+   residual/boundary requirements. It does not demand bitwise trajectory identity.
    Stochastic sand initialization and distinct execution schedules are assessed
    statistically and by physical observables, never by element-wise replay.
 
-   Why the gate is behavioural rather than a byte comparison of the module. Byte
-   identity is the stronger statement and it does hold on one compiler, but it is a
-   property of that compiler build and not of this repository: a runner image with
-   a different clang would fail a byte gate while the module was perfectly correct.
-   Equality of the NUMBERS is compiler independent, so it is what is asserted; the
-   byte comparison is reported alongside, because when it does hold it is worth
-   knowing.
+   Why the gate is behavioural rather than a byte comparison of the module. Compiler
+   versions may produce different bytes while preserving the measured numerical
+   tolerances and physical invariants. Byte identity is therefore reported as build
+   metadata, not used as a correctness condition.
 
    There is no skip. If clang cannot build the module this FAILS, because a
    checkout that cannot rebuild its own binary has no way to know the binary
@@ -113,12 +110,10 @@ function fillState(S, seed, m, rel){
   return S;
 }
 
-/* A matched pair: a JavaScript solver and a C++ one on identical state. The
-   JavaScript one is a SEPARATE object from the module's own `js`, which is the
-   grid source and the clock -- stepping that one would advance the time the
-   module's drive reads. That mistake cost a measurement: forty driven steps
-   agreed bit for bit undriven and diverged to 1e-1 relative driven, entirely
-   from the shared counter. */
+/* A matched pair: JavaScript and WebAssembly start from the same controlled test
+   field so their numerical error can be measured. The separate JavaScript object
+   matters because the module's own `js` object supplies its grid and drive clock;
+   advancing it independently would make the two implementations use different times. */
 function pair(opts, seed, m, rel, bytes){
   const S = fillState(new FaradayCell3D(opts), seed, m, rel);
   const W = new FaradayCell3DWasm(opts, bytes ? { bytes } : undefined);
@@ -472,7 +467,7 @@ section('8. a full drive period at a renderer-sized grid');
 }
 
 /* ---- 9. the fresh module against the committed one ------------------- */
-section('9. the freshly built module against the committed one');
+section('9. numerical agreement of the freshly built and committed modules');
 {
   const m = 3, k = kOf(m), omega = omegaOf(k, CELL.h);
   const opts = { nr: 8, nth: 12, nz: 6, ...CELL, contact: 'free', accel: 10,
@@ -493,7 +488,7 @@ section('9. the freshly built module against the committed one');
   const a = run(null), b = run(freshBytes);
   const bad = ['u', 'v', 'w', 'om', 'p', 'eta'].map(n => diff(n, a[n], b[n]))
     .filter(Boolean);
-  ok(bad.length === 0, '25 steps: the two modules produce identical fields',
+  ok(bad.length === 0, '25 steps: the two modules agree within the declared field tolerances',
      bad.join('; '));
   ok(relativeClose(a.t, b.t, 1e-12), 'and the same physical clock within floating-point tolerance');
 }
@@ -615,7 +610,7 @@ section('11. what it bought, measured');
 }
 
 
-section('12. the page solver\'s shared layout: one copy of each array, the same numbers');
+section('12. the page solver\'s shared layout: one shared memory view for each array');
 {
   const m = 3, k = kOf(m), omega = omegaOf(k, CELL.h);
   const opts = { nr: 12, nth: 24, nz: 8, ...CELL, contact: 'pinned', accel: 11, omegaD: 2*omega };
