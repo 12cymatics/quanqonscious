@@ -2002,8 +2002,8 @@ class FaradayCell3D {
     return true;
   }
 
-  prepareAzimuthalState(){
-    if (this._bandPrepared) return this;
+  prepareAzimuthalState(force = false){
+    if (this._bandPrepared && !force) return this;
     if (this.projectAzimuthalModes()){
       this.refreshMetric();
       this.omegaFromW();
