@@ -328,7 +328,15 @@ export const PROSE_EDITS = [
   ['the writer of that note',
    "\n  const note = t => { $('dnsNote').innerHTML = t; };", ''],
   ['the projected-time note', "note(`Projected ${projected < 90 ? projected.toFixed(0) + ' s'\n             : (projected/60).toFixed(1) + ' min'} for ${krylov} period maps on `\n         + `${g.stateSize} unknowns at ${g.stepsPerPeriod} steps each, `\n         + `from twenty steps timed on this machine just now. Running in a worker; `\n         + `the renderer above is unaffected.`);", ''],
-  ['the note under the Floquet result', "note(`Growth is ln|\u03bc| over one drive period, from the eigenvalues of the period `\n         + `map of the linearised Navier-Stokes operator in this disc, integrated by `\n         + `the C++ transcription of the solver \u2014 bit for bit the same numbers as the `\n         + `JavaScript, which is asserted rather than assumed. The width on the growth `\n         + `is real: the viscous cell has a dense cluster of decaying modes, so which `\n         + `one is largest is ill conditioned, and the figure is quoted with the spread `\n         + `across Krylov dimensions rather than to a precision it does not have. Where `\n         + `this and the deck's Mathieu figure differ, the difference is damping the `\n         + `single-rate \u03b3 leaves out \u2014 chiefly the sidewall layer.`);", ''],
+  ['the note under the Floquet result', "note(`Growth is ln|μ| over one drive period, from the eigenvalues of the period `
+         + `map of the linearised Navier-Stokes operator in this disc. The compiled and `
+         + `JavaScript implementations are compared using numerical tolerances. The width `
+         + `on the growth `
+         + `is real: the viscous cell has a dense cluster of decaying modes, so which `
+         + `one is largest is ill conditioned, and the figure is quoted with the spread `
+         + `across Krylov dimensions rather than to a precision it does not have. Where `
+         + `this and the deck's Mathieu figure differ, the difference is damping the `
+         + `single-rate γ leaves out — chiefly the sidewall layer.`);", ''],
   ['the note on a state the panel cannot run', "note(`<b>Not runnable on this state:</b> `\n      + `${e.message}`);", 'console.error(e);'],
   ['the note before the first run', "\n  note('Not run yet. The renderer above is unaffected by this panel.');", ''],
   ['the Floquet panel\'s failure sentence',
