@@ -16,7 +16,8 @@
    that both represents the mode and resolves every Stokes layer is 40 x 12, which
    is 2580 steps per drive period; one Krylov-16 solve there takes 79.1 s in
    JavaScript and 33.5 s here, a factor of 2.36. A higher radial mode is dearer
-   again. That is the whole purpose: the numbers are identical, the wait is not.
+   again. Numerical comparisons use bounded field and observable errors, not
+   bit-identical trajectories across implementations.
 
    THERE IS NO SILENT FALLBACK. The caller names the engine and the result says
    which one ran. If the module cannot be loaded this refuses and says so, rather
