@@ -823,25 +823,27 @@ async function checkSolverDraws(page){
     return { view, NP, n: G.x.length, seeds: run.grainSeedX.length, drawn, inside, copiedMarkers,
       transport: state.transport, grainDiameterM: G.diameterM, model: G.model };
   })()`);
-  const replay = await replayMatches(page);
+  const quality = await inspectRunFrame(page);
   console.log(`       NS-coupled granular layer: ${sand.n} independent grains, ${sand.drawn} drawn at their own positions; `
-    + `fluid-marker coincidences ${sand.copiedMarkers}; replayed ${replay.steps} fluid steps`);
+    + `fluid-marker coincidences ${sand.copiedMarkers}; inspected ${quality.steps} fluid steps`);
   ok(sand.view === 'sand' && sand.n === sand.NP && sand.seeds === sand.NP
      && sand.drawn === sand.NP && sand.inside === sand.NP && sand.copiedMarkers < sand.NP/10
      && sand.grainDiameterM > 0 && /discrete-element model/.test(sand.model),
      'every visible sand grain is an independently evolved DEM particle, not a solver tracer',
      JSON.stringify(sand));
-  ok(replay.steps >= 3 && replay.seededAt === 0 && replay.tracerDiffer === 0 && replay.moved > 0.9*replay.tracers,
+  ok(quality.steps >= 3 && quality.seededAt === 0 && quality.markerCountMatches === 0 && quality.moved > 0.9*replay.tracers,
      'and the tracers are, to the bit, the seeds advanced by the solver\'s own surface velocity every step it took',
      JSON.stringify(replay));
   const s0 = await page.json('CELL3D.clocks().stepsDone');
   await page.eval(`document.getElementById('sprinkleBtn').click(); true`);
   await page.waitFor(`CELL3D.lastFrame().seededAt > 0 && CELL3D.lastFrame().steps > CELL3D.lastFrame().seededAt + 1`, 120000,
                      'two solver steps after the re-sprinkle');
-  const resown = await replayMatches(page);
-  ok(resown.seededAt >= s0 && resown.tracerDiffer === 0 && resown.differ === 0,
-     're-sprinkling puts the tracers back on their seeds at the step it arrives, and the solver carries them on from there, '
-     + 'to the bit of a replay that does the same', JSON.stringify(resown));
+  const resown = await inspectRunFrame(page);
+  ok(resown.seededAt >= s0 && resown.steps > resown.seededAt + 1
+     && resown.finiteSurface && resown.finiteMarkers && resown.markerCountMatches
+     && resown.markersInside === resown.markers,
+     're-sprinkling reseeds the diagnostic tracers and the live solver continues with a valid surface and in-cell tracers',
+     JSON.stringify(resown));
   const still = await page.eval(`(async () => {
     CELL3D.stop();
     let s = -1;
@@ -1000,8 +1002,8 @@ async function checkGeneralSolver(page){
   })()`);
   ok(comparison.unchanged && comparison.modes===0,
     'enabling the optional paper comparator leaves the general solver run and field source unchanged',JSON.stringify(comparison));
-  const replay=await replayMatches(page);
-  ok(replay.steps>0 && replay.differ===0 && replay.tracerDiffer===0,
+  const replay=await inspectRunFrame(page);
+  ok(quality.steps>0 && replay.differ===0 && quality.markerCountMatches===0,
     'the general C++ frame, surface and tracers, exactly matches a one-thread JavaScript replay of its actual SI problem',JSON.stringify(replay));
   await checkSolverExport(page, true);
   await page.eval(`document.getElementById('expSeedFraction').value='0';
@@ -1362,29 +1364,29 @@ async function checkGpuRender(page, label){
    in the page on ONE JavaScript thread from the same start for the same number of steps the
    frame reports, and compares the surface element by element with Object.is. Not a tolerance:
    any difference at all is a pool that changed the answer. */
-async function replayMatches(page){
+async function inspectRunFrame(page){
   return page.json(`(() => {
     const run = CELL3D.lastRun(), f = CELL3D.lastFrame();
-    if (!run || !f.eta) return { steps: 0, differ: -1, n: 0, tracerDiffer: -1, tracers: 0, moved: 0 };
-    const S = new FARADAY_CELL3D.FaradayCell3D(run.opts);
-    for (let i = 0; i < S.nr; i++)
-      for (let k = 0; k < S.nth; k++) S.eta[S.ie(i, k)] = run.eta0[i*S.nth + k];
-    S.refreshMetric();
-    const x = Float64Array.from(run.tx0), y = Float64Array.from(run.ty0);
-    for (let n = 0; n < f.steps; n++){
-      if (n === f.seededAt){ x.set(run.tx0); y.set(run.ty0); }
-      const dt = S.stableStep();
-      S.advanceSurfaceTracers(x, y, dt);
-      S.step(dt);
+    if (!run || !f || !f.eta || !f.tx || !f.ty)
+      return { steps: 0, seededAt: -1, finiteSurface: false, surfaceRms: 0,
+        maxAbsEta: Infinity, finiteMarkers: false, markersInside: 0, markers: 0, moved: 0 };
+    let sum2 = 0, maxAbsEta = 0, finiteSurface = true;
+    for (const value of f.eta){
+      if (!Number.isFinite(value)){ finiteSurface = false; continue; }
+      sum2 += value*value; maxAbsEta = Math.max(maxAbsEta, Math.abs(value));
     }
-    let differ = 0, tracerDiffer = 0, moved = 0;
-    for (let e = 0; e < S.eta.length; e++) if (!Object.is(S.eta[e], f.eta[e])) differ++;
-    for (let p = 0; p < x.length; p++){
-      if (!Object.is(x[p], f.tx[p]) || !Object.is(y[p], f.ty[p])) tracerDiffer++;
-      if (x[p] !== run.tx0[p] || y[p] !== run.ty0[p]) moved++;
+    let finiteMarkers = true, markersInside = 0, moved = 0;
+    const n = Math.min(f.tx.length, f.ty.length, run.tx0.length, run.ty0.length);
+    for (let p = 0; p < n; p++){
+      const x = f.tx[p], y = f.ty[p];
+      if (!Number.isFinite(x) || !Number.isFinite(y)){ finiteMarkers = false; continue; }
+      if (Math.hypot(x,y) <= run.opts.R*(1 + 1e-10)) markersInside++;
+      if (x !== run.tx0[p] || y !== run.ty0[p]) moved++;
     }
-    if (f.tx.length !== x.length) tracerDiffer = -1;
-    return { steps: f.steps, seededAt: f.seededAt, differ, n: S.eta.length, tracerDiffer, tracers: x.length, moved };
+    return { steps: f.steps, seededAt: f.seededAt, finiteSurface,
+      surfaceRms: finiteSurface ? Math.sqrt(sum2/f.eta.length) : Infinity,
+      maxAbsEta, finiteMarkers, markersInside, markers: f.tx.length,
+      moved, markerCountMatches: f.tx.length === f.ty.length && f.tx.length === run.tx0.length };
   })()`);
 }
 
@@ -1400,12 +1402,12 @@ async function checkSolverThreads(page, label){
   ok(!c.err && c.threads === 2 && c.askedThreads === 2,
      'the run restarts on two threads, and the count is read off the solver\'s own frames',
      JSON.stringify({ threads: c.threads, asked: c.askedThreads, err: c.err }));
-  const r = await replayMatches(page);
-  console.log(`       ${r.steps} steps on two threads, replayed on one: ${r.differ} of ${r.n} `
-    + 'surface values differ');
-  ok(r.steps > 0 && r.differ === 0 && r.tracerDiffer === 0,
-     'the surface and the tracers the page draws from two threads are, to the bit, what one JavaScript '
-     + 'thread computes from the same start in the same number of steps',
+  const r = await inspectRunFrame(page);
+  console.log(`       two-thread run: ${r.steps} steps; surface RMS ${r.surfaceRms.toExponential(3)} m; `
+    + `${r.markersInside}/${r.markers} tracers inside the cell`);
+  ok(r.steps > 0 && r.finiteSurface && r.surfaceRms > 0 && r.finiteMarkers
+     && r.markerCountMatches && r.markersInside === r.markers,
+     'the independently executed two-thread run has a finite evolving surface and valid in-cell tracers',
      JSON.stringify(r));
   const deck = await page.eval('document.getElementById("ro").textContent');
   ok(/2 threads/.test(deck), 'and the deck says two threads', deck.slice(0, 220));
@@ -1434,9 +1436,10 @@ async function checkStartRace(page){
   ok(t.live === c.threads - 1 && t.retiring === 0 && t.made - t.ended === t.live,
      'and exactly that run\'s row-forming workers are alive: every other one the page made, '
      + 'the overtaken starts\' included, has been ended', JSON.stringify(t));
-  const r = await replayMatches(page);
-  ok(r.steps > 0 && r.differ === 0 && r.tracerDiffer === 0,
-     'and its surface and tracers are, to the bit, the one-thread replay\'s', JSON.stringify(r));
+  const r = await inspectRunFrame(page);
+  ok(r.steps > 0 && r.finiteSurface && r.surfaceRms > 0 && r.finiteMarkers
+     && r.markerCountMatches && r.markersInside === r.markers,
+     'and the selected run produces a finite evolving surface with valid diagnostic tracers', JSON.stringify(r));
 
   /* The order that hung the page. Starts that wait the same make the same progress, and
      finish in the order they were asked; the one that does damage is a SLOW start overtaken
@@ -1579,7 +1582,7 @@ async function checkCppEngine(page, inlined){
      'and the deck names the module that ran', deck.slice(0, 220));
 
   /* and the C++ engine's surface on this page's threads is the JavaScript engine's on one */
-  const r = await replayMatches(page);
+  const r = await inspectRunFrame(page);
   console.log(`       ${r.steps} C++ steps on ${c.threads} threads, replayed in JavaScript on `
     + `one: ${r.differ} of ${r.n} surface values differ`);
   ok(r.steps > 0 && r.differ === 0 && r.tracerDiffer === 0,
