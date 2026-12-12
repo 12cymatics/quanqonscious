@@ -1202,10 +1202,7 @@ function paintDeck(){
             + `operator ${(c.grid.err*100).toFixed(2)}% · ${c.grid.thinnest.toFixed(1)} cells in `
             + `the thinnest Stokes layer · ${Math.round(c.grid.stepsPerPeriod)} steps a `
             + `drive period</span>`],
-         ['  physics clock', `<b>${(c.physT*1e3).toFixed(2)}</b> <span class="u">ms</span>`],
-         ['  wall clock', `${c.wall.toFixed(1)} <span class="u">s</span>`],
-         ['  ratio', `<b>${c.ratio.toFixed(0)}×</b> <span class="u">slower than real time`
-            + ` — ${c.perStep.toFixed(0)} ms a step</span>`],
+         ['  physics clock', `<b>${(c.physT*1e3).toFixed(2)}</b> <span class="u">ms simulated</span>`],
          ['  steps taken', `${c.stepsDone}`]
        ];
      })(),
