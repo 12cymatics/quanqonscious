@@ -17,7 +17,7 @@
    inside those are removed too, as code. So are the comments in the two GLSL programs the
    GPU renderer compiles, which also travel as template literals.
 
-   PROSE. The sentences the page shows are taken out of it, and nothing a control, a reading
+   PROSE. The remaining sentences the page shows are taken out of it, and nothing a control, a reading
    or a unit needs: the subtitle under the title, the startup box's sentences, the paragraph
    for a browser without JavaScript, the Navier-Stokes panel's opening paragraph and its
    notes, the footer, the warnings, the export notes, the source note beside the
@@ -323,15 +323,6 @@ export const PROSE_EDITS = [
    "    console.error(error);\n    status.textContent = 'simulation error';\n    status.hidden = false;"],
   ['the startup-ready sentence', "\n    const status = document.getElementById('startupStatus');\n    status.textContent = 'Interface ready. The selected model and solver status are shown below; no nonlinear result is substituted with a modal pattern.';\n    status.style.color = 'var(--grn)';", ''],
   ['the sentence while the page starts', "\ndocument.getElementById('startupStatus').textContent = 'Starting the simulator\u2026';", ''],
-  ['the Navier-Stokes panel\'s opening paragraph',
-   "\n  <p>The deck above decides onset from a damped Mathieu form — one amplitude equation, with\n"
-   + "  all the viscous damping folded into a single rate γ. This solves the incompressible\n"
-   + "  Navier–Stokes equations instead, linearised about the flat layer <b>in this disc</b>: the\n"
-   + "  same radius, depth, water and drive, with no slip on the floor and the sidewall, the full\n"
-   + "  normal-stress balance at the free surface, and the contact line as the control above sets\n"
-   + "  it. It integrates one drive period and takes the eigenvalues of that period map; |μ| &gt; 1\n"
-   + "  is growth. Nothing is assumed about the damping — the viscosity enters as the diffusion\n"
-   + "  term and the boundary layers are resolved by a graded grid.</p>", ''],
   ['the Navier-Stokes panel\'s note',
    "\n  <p id=\"dnsNote\"></p>", ''],
   ['the writer of that note',
