@@ -1180,11 +1180,9 @@ function paintDeck(){
                        + `<span class="u">${c.err}</span>`;
        if (!useSolver) return 'modal superposition <span class="u">(kernel.js)</span>';
        if (!c.have) return solverRequested ? '<b>solver starting</b>' : '<b>not started — press Run 3D solver</b>';
-       /* Which engine ANSWERED, read off the worker's own frames. The two give
-          identical fields, so this is not a disclaimer about the picture -- it is
-          there because the clocks below mean different things for each, and
-          because a C++ engine that had quietly fallen back to JavaScript would
-          otherwise be invisible. */
+       /* Identify the implementation that actually produced this frame. The
+          numerical gate compares their fields within tolerances; this label also
+          catches a C++ request that silently falls back to JavaScript. */
        return '<b>the 3-D Navier-Stokes solver</b>'
          + (c.engine === 'cpp'
             ? ' <span class="u">· C++ (faraday_cell3d.wasm)</span>'
@@ -1311,11 +1309,10 @@ seg('engSeg', b => setRenderEngine(b.dataset.e));
    is looking at. */
 seg('srcSeg', b => {
   const want = b.dataset.s !== 'modal';
-  /* The two solver buttons are the SAME solver: dns/faraday_cell3d.cpp is a
-     transcription of dns/faraday-cell3d.js and dns/check-cell3d-wasm.mjs holds the
-     two to identical fields over a whole drive period, so this chooses how long
-     you wait and nothing about what you see. The deck reports which one ran, and
-     the C++ one refuses rather than falling back if its module cannot be loaded. */
+  /* The two buttons select implementations of the same discretised NS model.
+     Their shared-state comparisons use numerical tolerances; separate stochastic
+     runs are validated by their own physical state, not by trajectory identity.
+     The C++ path refuses rather than silently falling back if its module cannot load. */
   const eng = b.dataset.s === 'dnscpp' ? 'cpp' : 'js';
   if (want === useSolver && eng === cell3dEngine) return;
   cell3dEngine = eng;
@@ -2187,9 +2184,9 @@ document.getElementById('expBtn').addEventListener('click', async () => {
              + `${projected < 90 ? projected.toFixed(0) + ' s'
                  : (projected/60).toFixed(1) + ' min'}`);
       note(`Growth is ln|μ| over one drive period, from the eigenvalues of the period `
-         + `map of the linearised Navier-Stokes operator in this disc, integrated by `
-         + `the C++ transcription of the solver — bit for bit the same numbers as the `
-         + `JavaScript, which is asserted rather than assumed. The width on the growth `
+         + `map of the linearised Navier-Stokes operator in this disc. The compiled and `
+         + `JavaScript implementations are compared using numerical tolerances. The width `
+         + `on the growth `
          + `is real: the viscous cell has a dense cluster of decaying modes, so which `
          + `one is largest is ill conditioned, and the figure is quoted with the spread `
          + `across Krylov dimensions rather than to a precision it does not have. Where `
@@ -2899,15 +2896,14 @@ const CELL3D = (function(){
            vesselFor: () => vessel, isOn: () => running3d };
 })();
 let useSolver = true;
-/* Which engine the solver path uses: 'js' for dns/faraday-cell3d.js, 'cpp' for the
-   same discretisation compiled to WebAssembly. They produce identical fields, which
-   dns/check-cell3d-wasm.mjs asserts bit for bit, so this is a choice about time. */
+/* Which implementation runs the same 3D Navier–Stokes discretisation:
+   'js' for JavaScript, 'cpp' for WebAssembly. The implementations are checked
+   against shared numerical cases using scale-aware tolerances. */
 let cell3dEngine = 'cpp';
-/* S11: how many threads the solver's explicit terms are spread over, this page's solver
-   thread included. The answer is the same to the bit on any number -- dns/check-cell3d-pool.mjs
-   asserts it and dns/check-page.mjs checks it again here -- so this is a choice about time.
-   The default is capped at two to avoid over-allocating helper workers on hosts reporting
-   large hardware thread counts; higher counts remain explicitly selectable. */
+/* S11: how many radial rows are computed by helper workers in addition to this page's
+   solver thread. Each run is checked for physical validity; different schedules are not
+   required to reproduce an identical stochastic trajectory. The default is capped at two
+   to avoid over-allocating helpers; higher counts remain selectable. */
 const CELL3D_CORES = Math.max(1, Math.floor(navigator.hardwareConcurrency || 1));
 let cell3dThreads = Math.min(2, CELL3D_CORES);
 {
