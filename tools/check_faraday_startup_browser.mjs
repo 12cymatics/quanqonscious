@@ -257,9 +257,25 @@ try {
     await page.waitForFunction(pixels => document.getElementById('c').toDataURL() !== pixels, initialPixels);
     results.push({ name: scenario.name + '-canvas-changes', passed: true });
     await page.screenshot({ path: resolve(out, `${scenario.name}-running.png`), fullPage: true });
+    const beforePause = await page.evaluate(() => {
+      const button = document.getElementById('play');
+      return { running, simT, useSolver, experimentMode, disabled:button.disabled,
+        text:button.textContent, pressed:button.getAttribute('aria-pressed'), renderError };
+    });
+    assert.equal(beforePause.useSolver, false,
+      `modal playback test must be in modal mode before pausing: ${JSON.stringify(beforePause)}`);
+    assert.equal(beforePause.running, true,
+      `modal playback must be running before pausing: ${JSON.stringify(beforePause)}`);
+    assert.equal(beforePause.disabled, false,
+      `modal playback control must be enabled before pausing: ${JSON.stringify(beforePause)}`);
     await page.locator('#play').click();
-    const paused = await page.evaluate(() => ({ running, simT }));
-    assert.equal(paused.running, false);
+    const paused = await page.evaluate(() => {
+      const button = document.getElementById('play');
+      return { running, simT, useSolver, experimentMode, disabled:button.disabled,
+        text:button.textContent, pressed:button.getAttribute('aria-pressed'), renderError };
+    });
+    assert.equal(paused.running, false,
+      `modal Play control did not pause the animation: before=${JSON.stringify(beforePause)} after=${JSON.stringify(paused)}`);
     await page.waitForTimeout(600);
     assert.equal(await page.evaluate(() => simT), paused.simT);
     const resumeWallStart = await page.evaluate(() => performance.now());
