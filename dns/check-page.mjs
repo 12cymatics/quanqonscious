@@ -292,9 +292,10 @@ let servedMu = null;         // |mu| the served page reported
 async function checkGeneralPending(page){
   const opened = await page.json(`({ experimentMode, useSolver, rim, view,
     overlay: getComputedStyle(document.getElementById('solverOverlay')).display !== 'none' })`);
-  ok(opened.experimentMode === 'reference' && !opened.useSolver && opened.rim === 'free'
-     && opened.view === 'sand' && !opened.overlay,
-     'the page opens on the modal sand pattern with a free rim, drawing', JSON.stringify(opened));
+  ok(opened.experimentMode === 'general' && opened.useSolver && opened.rim === 'pinned'
+     && opened.view === 'sand' && opened.overlay,
+     'the page opens on the nonlinear NS sand view with its pinned rim and pending-frame overlay',
+     JSON.stringify(opened));
   await page.eval(`document.querySelector('#viewSeg [data-v="height"]').click();
     document.getElementById('configurationMode').value = 'general';
     document.getElementById('configurationMode').dispatchEvent(new Event('change', {bubbles:true}));
