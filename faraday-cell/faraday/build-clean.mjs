@@ -339,7 +339,6 @@ export const PROSE_EDITS = [
    + "         + `this and the deck's Mathieu figure differ, the difference is damping the `\n"
    + "         + `single-rate γ leaves out — chiefly the sidewall layer.`);", ''],
   ['the note on a state the panel cannot run', "note(`<b>Not runnable on this state:</b> `\n      + `${e.message}`);", 'console.error(e);'],
-  ['the note before the first run', "\n  note('Not run yet. The renderer above is unaffected by this panel.');", ''],
   ['the Floquet panel\'s failure sentence',
    "note(`<b>The Navier-Stokes check did not run:</b> ${err.message} Nothing is `\n"
    + "         + `reported in its place.`);",
