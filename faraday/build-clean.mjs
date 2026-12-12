@@ -328,7 +328,7 @@ export const PROSE_EDITS = [
   ['the writer of that note',
    "\n  const note = t => { $('dnsNote').innerHTML = t; };", ''],
   ['the projected-time note', "note(`Projected ${projected < 90 ? projected.toFixed(0) + ' s'\n             : (projected/60).toFixed(1) + ' min'} for ${krylov} period maps on `\n         + `${g.stateSize} unknowns at ${g.stepsPerPeriod} steps each, `\n         + `from twenty steps timed on this machine just now. Running in a worker; `\n         + `the renderer above is unaffected.`);", ''],
-  ['the note under the Floquet result', "note(`Growth is ln|μ| over one drive period, from the eigenvalues of the period `
+  ['the note under the Floquet result', "      note(`Growth is ln|μ| over one drive period, from the eigenvalues of the period `
          + `map of the linearised Navier-Stokes operator in this disc. The compiled and `
          + `JavaScript implementations are compared using numerical tolerances. The width `
          + `on the growth `
