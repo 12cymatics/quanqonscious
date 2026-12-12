@@ -235,16 +235,14 @@ is the division of the explicit radial-row work. The pressure solve stays on one
 thread: each of its iterations needs two global sums, and a page opened from a
 file has no shared memory to make those cheap.
 
-`--engine cpp` is not a faster-but-looser mode. The C++ is a transcription of the
-JavaScript — same discretisation, same flux forms, same conjugate gradient with
-the same tolerance and cap, same order of operations down to the grouping of each
-sum, and no fused multiply-add, because an FMA rounds once where JavaScript rounds
-twice. It computes no transcendental at all: the `cos` in the drive is evaluated in
-JavaScript and passed in, which is what makes bit-for-bit parity achievable rather
-than approximate. The numerical comparison is tolerance-based; different builds and execution
-schedules are not required to produce bit-identical trajectories. If the module cannot be loaded it
-refuses and says so, rather than running the JavaScript under the C++ engine's
-name and reporting a time that means something else.
+`--engine cpp` selects the compiled implementation of the same discretisation.
+Both engines use the same physical inputs, grid definition, flux forms and pressure
+solver tolerance. Fixed-state regression cases compare normalized maximum/RMS
+field errors; independent stochastic runs are checked on their own physical state
+and are not required to produce identical trajectories across engines or thread
+counts. The instantaneous drive phase is supplied from the active physical clock.
+If the module cannot be loaded, the application reports the error rather than
+silently running JavaScript under the C++ label.
 
 **The suites.**
 
@@ -254,10 +252,10 @@ node run-checks.mjs --fast      # everything but the three-dimensional solver ga
 node run-checks.mjs             # everything
 ```
 
-`dns/check-cell3d.mjs` and `dns/check-cell3d-wasm.mjs` take minutes — the first
-integrates the solver over many grids to measure convergence orders, the second
-rebuilds the C++ and checks shared-state fields against declared numerical tolerances — which
-is why `--fast` exists and why those two are the only things it leaves out. `dns/check-page.mjs` drives a real Chrome over
+`dns/check-cell3d.mjs`, `dns/check-cell3d-wasm.mjs` and
+`dns/check-cell3d-pool.mjs` exercise grid convergence, tolerance-based
+cross-engine comparisons and threaded evolution. They are included in the full
+suite and omitted from `--fast` because they take longer. `dns/check-page.mjs` drives a real Chrome over
 the DevTools protocol; it **refuses** rather than skipping if it cannot find one,
 and `CHROME=/path/to/chrome` tells it where to look. `faraday/check-clean.mjs` reads
 the comment-free build back with [acorn](https://github.com/acornjs/acorn), a parser
@@ -268,26 +266,14 @@ independent of the one that built it, and likewise refuses without it:
 file again with every comment and every on-screen sentence taken out; the readings,
 controls and solvers are the same, and both gates above hold it to that.
 
-## Two things to know before you file a bug
+## Numerical integration
 
-**It does not run at real time, and it cannot.** On the cloud container this was
-built on, a 10 × 24 × 8 grid takes 18.8 ms per step in JavaScript and 5.3 ms in
-C++, and the step is set by the capillary limit: 374× slower than real time for
-the first and 106× for the second, measured with `dns/run-cell3d.mjs`. On three
-threads, 15.2 and 4.3 ms: 302× and 86×. (When the solver first ran on the page
-those were 1278× and 489×; `dns/PLAN-cell3d.md` has what changed, under S10b, S12b
-and S11.) The page shows
-you the physics clock, the wall clock and their ratio rather than hiding the
-gap; `dns/run-cell3d.mjs` prints the same three numbers. Your machine will give a
-different ratio and the number it prints is measured on it, not estimated.
+The Navier–Stokes solver advances on physical time using a stable step constrained
+by the discretised fluid and free-surface dynamics. Grid resolution, depth, material
+properties and drive frequency determine the work required per simulated second.
+The page reports simulated time and completed integration steps; it does not
+accelerate or substitute the physical solver clock.
 
-**The page's own grids are far larger than that, by design.** The page sizes its grid
-for the mode it seeds, to the 1% contract below, and at the default operating point that
-is 40 × 210 × 12 with a time step of 0.54 µs. Measured with `dns/run-cell3d.mjs`: 316 ms a
-step in C++ and 971 ms in JavaScript, 188 and 553 ms on three threads -- about 590 000×
-slower than real time in C++, so one drive period is about an hour. The fixed grid it used
-to run instead was about eighty times quicker and misstated the surface's restoring force
-by 4.65%.
 
 **The physics is in double precision on the CPU, and stays there.** No GPU on an
 Intel Mac has a double-precision type — Metal has no `double`, so WGSL has no
