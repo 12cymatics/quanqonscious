@@ -1514,14 +1514,10 @@ async function checkThreadDeath(page){
        have: back.have, threads: back.threads, ...t }));
 }
 
-/* The C++ engine, on the page, drawing the same surface.
-   .
-   dns/check-cell3d-wasm.mjs is what holds the two engines to identical fields;
-   this is a different question and the page is the only place to ask it: does the
-   button reach the module, does the module reach the worker, and does what the
-   deck claims match what answered. The bytes travel differently in the two cases
-   -- fetched from dns/faraday_cell3d.wasm on a served checkout, carried as base64
-   in the single file -- so this runs on both. */
+/* The C++ engine on the page. The numerical suite checks shared-state fields with
+   tolerances; this browser check verifies that the requested module actually runs,
+   advances physical time and supplies the surface used by the renderer. The module
+   bytes are fetched on a served checkout and inlined in the standalone build. */
 async function checkCppEngine(page, inlined){
   section('the C++ engine on the page' + (inlined ? ', from the inlined bytes' : ''));
 
