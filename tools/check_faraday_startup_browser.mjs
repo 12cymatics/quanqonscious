@@ -264,7 +264,20 @@ try {
     assert.equal(await page.evaluate(() => simT), paused.simT);
     const resumeWallStart = await page.evaluate(() => performance.now());
     await page.locator('#play').click();
-    await page.waitForFunction(t => running && simT > t, paused.simT);
+    try {
+      await page.waitForFunction(t => running && simT > t, paused.simT, { timeout: 30000 });
+    } catch (error) {
+      const diagnostic = await page.evaluate(() => ({
+        running, simT, t0, renderError, renderEngine, useSolver, experimentMode,
+        dirty, expression: state && state.expression,
+        drawn: state && state.render && state.render.drawn,
+        canvas: (() => {
+          const c = document.getElementById('c');
+          return c ? { width:c.width, height:c.height } : null;
+        })()
+      }));
+      throw new Error(`modal playback failed to resume: ${JSON.stringify(diagnostic)}; ${error.message}`);
+    }
     const resumed = await page.evaluate(() => simT);
     const resumeWallEnd = await page.evaluate(() => performance.now());
     assert(resumed - paused.simT <= (resumeWallEnd - resumeWallStart) / 1000 + 0.1, `Resume included paused wall time: ${(resumed - paused.simT).toFixed(3)} s`);
