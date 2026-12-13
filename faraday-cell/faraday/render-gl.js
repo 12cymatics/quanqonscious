@@ -81,18 +81,12 @@ void main(){
   if (cov > 0.0){
     float h = texelFetch(uEta, p, 0).r*uK;
     if (uView == 0){
-      /* Match the CPU sand field: current free-surface height underneath translucent
-         DEM grain occupancy. This is shading only; no feedback enters either solver. */
-      float wave = clamp(h, -1.0, 1.0);
-      float wp = max(0.0, wave), wn = max(0.0, -wave);
-      float wr = 12.0 + 38.0*wp + 70.0*wn;
-      float wg = 18.0 + 125.0*wp + 55.0*wn;
-      float wb = 30.0 + 190.0*wp + 25.0*wn;
       uint n = texelFetch(uBin, p, 0).r;
-      float grain = 0.82*min(1.0, float(n)/2.0);
-      r0 = wr + (246.0 - wr)*grain;
-      g0 = wg + (234.0 - wg)*grain;
-      b0 = wb + (208.0 - wb)*grain;
+      r0 = 14.0; g0 = 16.0; b0 = 20.0;
+      if (n > 0u){
+        float t = min(1.0, float(n)/2.0), tt = t*t*(3.0 - 2.0*t);
+        r0 += (246.0 - r0)*tt; g0 += (234.0 - g0)*tt; b0 += (208.0 - b0)*tt;
+      }
     } else if (uView == 1){
       if (h >= 0.0){ r0 = 8.0 + 70.0*h;   g0 = 12.0 + 190.0*h; b0 = 18.0 + 220.0*h; }
       else         { r0 = 8.0 + 224.0*-h; g0 = 12.0 + 128.0*-h; b0 = 18.0 + 78.0*-h; }
