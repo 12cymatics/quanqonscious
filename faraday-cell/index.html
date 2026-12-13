@@ -1708,12 +1708,18 @@ void main(){
   if (cov > 0.0){
     float h = texelFetch(uEta, p, 0).r*uK;
     if (uView == 0){
+      /* Match the CPU sand field: current free-surface height underneath translucent
+         DEM grain occupancy. This is shading only; no feedback enters either solver. */
+      float wave = clamp(h, -1.0, 1.0);
+      float wp = max(0.0, wave), wn = max(0.0, -wave);
+      float wr = 12.0 + 38.0*wp + 70.0*wn;
+      float wg = 18.0 + 125.0*wp + 55.0*wn;
+      float wb = 30.0 + 190.0*wp + 25.0*wn;
       uint n = texelFetch(uBin, p, 0).r;
-      r0 = 14.0; g0 = 16.0; b0 = 20.0;
-      if (n > 0u){
-        float t = min(1.0, float(n)/2.0), tt = t*t*(3.0 - 2.0*t);
-        r0 += (246.0 - r0)*tt; g0 += (234.0 - g0)*tt; b0 += (208.0 - b0)*tt;
-      }
+      float grain = 0.82*min(1.0, float(n)/2.0);
+      r0 = wr + (246.0 - wr)*grain;
+      g0 = wg + (234.0 - wg)*grain;
+      b0 = wb + (208.0 - wb)*grain;
     } else if (uView == 1){
       if (h >= 0.0){ r0 = 8.0 + 70.0*h;   g0 = 12.0 + 190.0*h; b0 = 18.0 + 220.0*h; }
       else         { r0 = 8.0 + 224.0*-h; g0 = 12.0 + 128.0*-h; b0 = 18.0 + 78.0*-h; }
@@ -7776,7 +7782,9 @@ function renderSurfaceCpu(state, rawOut){
   const tex = vs ? vs.textureConc : 0;
   const SLOPE = 0.8;
   if (view === 'sand') binGrains();
-  const sandDirect = view === 'sand' && !(tex > 0.18);
+  /* Covered sand pixels must always shade the current ETA field. Grain occupancy is
+     blended below; it is not a substitute for the evolving fluid surface. */
+  const sandDirect = false;
   for (let i = 0, q = 0; i < NSZ; i++, q += 4){
     const cov = COVER[i];
     if (!(cov > 0) || (sandDirect && cov === 1)){
@@ -7790,10 +7798,17 @@ function renderSurfaceCpu(state, rawOut){
     if (cov > 0){
       const h = ETA[i]*k;
       if (view === 'sand'){
-        const n = BIN[i];
-        r0 = 14; g0 = 16; b0 = 20;
-        if (n){ const t = Math.min(1, n/2.0), tt = t*t*(3-2*t);
-          r0 += (246-r0)*tt; g0 += (234-g0)*tt; b0 += (208-b0)*tt; }
+        /* Fluid height sets the coherent, time-varying field. DEM occupancy adds a
+           translucent grain layer; it never changes the NS state or grain dynamics. */
+        const wave = Math.max(-1, Math.min(1, h));
+        const wp = Math.max(0, wave), wn = Math.max(0, -wave);
+        const wr = 12 + 38*wp + 70*wn;
+        const wg = 18 + 125*wp + 55*wn;
+        const wb = 30 + 190*wp + 25*wn;
+        const n = BIN[i], grain = 0.82*Math.min(1, n/2.0);
+        r0 = wr + (246-wr)*grain;
+        g0 = wg + (234-wg)*grain;
+        b0 = wb + (208-wb)*grain;
       } else if (view === 'height'){
         if (h >= 0){ r0 = 8 + 70*h;  g0 = 12 + 190*h; b0 = 18 + 220*h; }
         else       { r0 = 8 + 224*-h; g0 = 12 + 128*-h; b0 = 18 + 78*-h; }

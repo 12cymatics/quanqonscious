@@ -833,6 +833,33 @@ async function checkSolverDraws(page){
      && sand.grainDiameterM > 0 && /discrete-element model/.test(sand.model),
      'every visible sand grain is an independently evolved DEM particle, not a solver tracer',
      JSON.stringify(sand));
+  const sandFieldResponse = await page.json(`(() => {
+    const savedEta = Float32Array.from(ETA), savedBin = Uint16Array.from(BIN);
+    const oldBinGrains = binGrains, oldView = view, oldSolver = useSolver;
+    const flat = new Float64Array(GR*GR*4), waved = new Float64Array(GR*GR*4);
+    try {
+      view = 'sand'; useSolver = true; binGrains = () => {};
+      BIN.fill(0);
+      ETA.fill(0);
+      renderSurfaceCpu(state, flat);
+      ETA.fill(0.75);
+      renderSurfaceCpu(state, waved);
+      let changed = 0, covered = 0;
+      for (let i = 0; i < NSZ; i++) if (COVER[i] > 0){
+        const p = 4*i;
+        if (flat[p] !== waved[p] || flat[p+1] !== waved[p+1] || flat[p+2] !== waved[p+2]) changed++;
+        covered++;
+      }
+      return { changed, covered };
+    } finally {
+      ETA.set(savedEta); BIN.set(savedBin); binGrains = oldBinGrains;
+      view = oldView; useSolver = oldSolver;
+      renderSurface(state);
+    }
+  })()`);
+  ok(sandFieldResponse.covered > 0 && sandFieldResponse.changed > 0.95*sandFieldResponse.covered,
+     'sand shading responds across the covered disc to ETA even when grain occupancy is unchanged',
+     JSON.stringify(sandFieldResponse));
   ok(quality.steps >= 3 && quality.seededAt === 0 && quality.finiteSurface && quality.surfaceRms > 0
      && quality.finiteMarkers && quality.markerCountMatches && quality.markersInside === quality.markers
      && quality.moved > 0.9*quality.markers,
