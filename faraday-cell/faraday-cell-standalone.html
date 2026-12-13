@@ -9226,7 +9226,7 @@ let lastRunStatus = '';
 function updateRunStatus(clock, inputError){
   let message;
   if (!useSolver){
-    message = 'Modal diagnostic · reference only · nonlinear NS off';
+    message = 'Modal diagnostic selected · reference only · nonlinear NS off';
   } else if (inputError){
     message = 'Inputs invalid: ' + inputError;
   } else if (clock.err){
