@@ -116,7 +116,9 @@ Resources:
           mkdir -p /tmp/nice-dcv
           tar -xzf nice-dcv-amzn2023.tgz -C /tmp/nice-dcv
           cd /tmp/nice-dcv/nice-dcv-*-amzn2023-x86_64
-          dnf install -y ./nice-dcv-server-*.rpm ./nice-dcv-web-viewer-*.rpm ./nice-dcv-gl-*.rpm
+          dnf install -y ./nice-dcv-server-*.rpm ./nice-dcv-web-viewer-*.rpm
+          # Enable GPU-backed OpenGL for DCV sessions on supported NVIDIA instances.
+          dnf install -y ./nice-dcv-gl-*.rpm
 
           # Fetch the exact already-built standalone simulator from the source commit.
           install -d -o ec2-user -g ec2-user /opt/faraday
