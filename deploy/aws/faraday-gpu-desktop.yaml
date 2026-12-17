@@ -72,24 +72,6 @@ Resources:
 
   FaradayGpuDesktop:
     Type: AWS::EC2::Instance
-    CreationPolicy:
-      ResourceSignal:
-        Count: 1
-        Timeout: PT45M
-    Metadata:
-      AWS::CloudFormation::Init:
-        config:
-          files:
-            /etc/dcv/dcv.conf:
-              content: |
-                [session-management]
-                create-session = true
-
-                [session-management/automatic-console-session]
-                owner = "ec2-user"
-              mode: '000644'
-              owner: root
-              group: root
     Properties:
       ImageId: !Ref GpuAmi
       InstanceType: !Ref InstanceType
@@ -170,15 +152,14 @@ Resources:
           owner = "ec2-user"
           DCVCONF
           systemctl set-default graphical.target
-          systemctl enable gdm
-          systemctl enable dcvserver
+          systemctl enable --now gdm
+          systemctl enable --now dcvserver
           systemctl restart dcvserver
-          systemctl restart gdm || true
 
-          # Leave an explicit marker for SSM-based post-boot setup.
-          printf '%s\n' 'Bootstrap complete. Set ec2-user password with SSM, then connect to DCV on TCP/8443.' > /opt/faraday/DEPLOYMENT-STATUS.txt
+          # Verify the NVIDIA driver before marking bootstrap complete.
           nvidia-smi
-          /opt/aws/bin/cfn-signal -e 0 --stack ${AWS::StackName} --resource FaradayGpuDesktop --region ${AWS::Region} || true
+          printf '%s\\n' 'Bootstrap complete. Set ec2-user password with SSM, then connect to DCV on TCP/8443.' > /opt/faraday/DEPLOYMENT-STATUS.txt
+          touch /var/log/faraday-bootstrap.complete
 
 Outputs:
   InstanceId:
