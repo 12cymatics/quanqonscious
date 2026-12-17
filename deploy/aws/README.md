@@ -61,6 +61,8 @@ CloudFormation waits for the EC2 bootstrap signal. Bootstrap installs the deskto
 3. Start a Session Manager terminal and run:
 
    ```bash
+   sudo test -f /var/log/faraday-bootstrap.complete
+   sudo cat /opt/faraday/DEPLOYMENT-STATUS.txt
    sudo passwd ec2-user
    sudo dcv list-sessions
    sudo nvidia-smi
