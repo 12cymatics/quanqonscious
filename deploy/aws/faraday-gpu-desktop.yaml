@@ -1,0 +1,196 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Runs the existing Faraday simulator in an AWS GPU-backed remote desktop.
+  The current Navier-Stokes and granular solvers remain CPU-based; the GPU
+  is used by the remote desktop/WebGL rendering path only.
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: VPC containing the public subnet.
+  SubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: Public subnet with a route to an Internet Gateway.
+  AllowedClientCidr:
+    Type: String
+    Description: Your public IPv4 address in CIDR notation (for example 203.0.113.10/32). Never use 0.0.0.0/0.
+    AllowedPattern: ^([0-9]{1,3}\.){3}[0-9]{1,3}/([0-9]|[1-2][0-9]|3[0-2])$
+    ConstraintDescription: Supply one IPv4 CIDR range, ideally your own address with /32.
+  InstanceType:
+    Type: String
+    Default: g5.xlarge
+    AllowedValues:
+      - g5.xlarge
+      - g5.2xlarge
+      - g6.xlarge
+      - g6.2xlarge
+    Description: GPU-backed desktop size. g5.xlarge is the initial cost-conscious choice.
+  GpuAmi:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/deeplearning/ami/x86_64/base-oss-nvidia-driver-gpu-amazon-linux-2023/latest/ami-id
+    Description: Latest AWS Deep Learning Base GPU AMI with NVIDIA drivers.
+
+Resources:
+  FaradaySecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Restrict Amazon DCV access to the specified client CIDR.
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 8443
+          ToPort: 8443
+          CidrIp: !Ref AllowedClientCidr
+      SecurityGroupEgress:
+        - IpProtocol: -1
+          CidrIp: 0.0.0.0/0
+      Tags:
+        - Key: Name
+          Value: faraday-dcv
+
+  FaradayInstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Tags:
+        - Key: Name
+          Value: faraday-ssm-role
+
+  FaradayInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+        - !Ref FaradayInstanceRole
+
+  FaradayGpuDesktop:
+    Type: AWS::EC2::Instance
+    CreationPolicy:
+      ResourceSignal:
+        Count: 1
+        Timeout: PT45M
+    Metadata:
+      AWS::CloudFormation::Init:
+        config:
+          files:
+            /etc/dcv/dcv.conf:
+              content: |
+                [session-management]
+                create-session = true
+
+                [session-management/automatic-console-session]
+                owner = "ec2-user"
+              mode: '000644'
+              owner: root
+              group: root
+    Properties:
+      ImageId: !Ref GpuAmi
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref FaradayInstanceProfile
+      NetworkInterfaces:
+        - DeviceIndex: '0'
+          AssociatePublicIpAddress: true
+          DeleteOnTermination: true
+          SubnetId: !Ref SubnetId
+          GroupSet:
+            - !Ref FaradaySecurityGroup
+      MetadataOptions:
+        HttpTokens: required
+        HttpEndpoint: enabled
+        HttpPutResponseHopLimit: 1
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeSize: 100
+            VolumeType: gp3
+            Encrypted: true
+            DeleteOnTermination: true
+      Tags:
+        - Key: Name
+          Value: faraday-existing-model-gpu-desktop
+        - Key: Project
+          Value: cymatics
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -Eeuo pipefail
+          exec > >(tee -a /var/log/faraday-bootstrap.log | logger -t faraday-bootstrap -s 2>/dev/console) 2>&1
+
+          dnf update -y
+          dnf groupinstall -y "Desktop"
+          dnf install -y curl wget tar gzip git
+          dnf install -y https://dl.google.com/linux/direct/google-chrome-stable_current_x86_64.rpm
+
+          cd /tmp
+          rpm --import https://d1uj6qtbmh3dt5.cloudfront.net/NICE-GPG-KEY
+          curl -fL -o nice-dcv-amzn2023.tgz https://d1uj6qtbmh3dt5.cloudfront.net/nice-dcv-amzn2023-x86_64.tgz
+          mkdir -p /tmp/nice-dcv
+          tar -xzf nice-dcv-amzn2023.tgz -C /tmp/nice-dcv
+          cd /tmp/nice-dcv/nice-dcv-*-amzn2023-x86_64
+          dnf install -y ./nice-dcv-server-*.rpm ./nice-dcv-web-viewer-*.rpm ./nice-dcv-gl-*.rpm
+
+          # Fetch the exact already-built standalone simulator from the source commit.
+          install -d -o ec2-user -g ec2-user /opt/faraday
+          curl -fL --retry 5 --retry-delay 2 \
+            https://raw.githubusercontent.com/12cymatics/quanqonscious/6dfea3deacb8e9fd245cd81e12a83b9e267f06f8/faraday-cell/index.html \
+            -o /opt/faraday/index.html
+          chown ec2-user:ec2-user /opt/faraday/index.html
+          test -s /opt/faraday/index.html
+          grep -qi '<html' /opt/faraday/index.html
+
+          # Launch the simulator in the desktop session. The solver remains the
+          # original C++/WASM + JavaScript implementation; no GPU solver is implied.
+          install -d -o ec2-user -g ec2-user /home/ec2-user/.config/autostart
+          cat > /home/ec2-user/.config/autostart/faraday.desktop <<'DESKTOP'
+          [Desktop Entry]
+          Type=Application
+          Name=Faraday Simulator
+          Exec=/usr/bin/google-chrome-stable --no-first-run --start-maximized --app=file:///opt/faraday/index.html
+          X-GNOME-Autostart-enabled=true
+          DESKTOP
+          chown ec2-user:ec2-user /home/ec2-user/.config/autostart/faraday.desktop
+
+          # DCV console sessions use X11 for direct access to the instance GPU.
+          if ! grep -q '^WaylandEnable=false' /etc/gdm/custom.conf; then
+            sed -i '/^\[daemon\]/a WaylandEnable=false' /etc/gdm/custom.conf
+          fi
+          install -d /etc/dcv
+          cat > /etc/dcv/dcv.conf <<'DCVCONF'
+          [session-management]
+          create-session = true
+
+          [session-management/automatic-console-session]
+          owner = "ec2-user"
+          DCVCONF
+          systemctl set-default graphical.target
+          systemctl enable gdm
+          systemctl enable dcvserver
+          systemctl restart dcvserver
+          systemctl restart gdm || true
+
+          # Leave an explicit marker for SSM-based post-boot setup.
+          printf '%s\n' 'Bootstrap complete. Set ec2-user password with SSM, then connect to DCV on TCP/8443.' > /opt/faraday/DEPLOYMENT-STATUS.txt
+          nvidia-smi
+          /opt/aws/bin/cfn-signal -e 0 --stack ${AWS::StackName} --resource FaradayGpuDesktop --region ${AWS::Region} || true
+
+Outputs:
+  InstanceId:
+    Description: EC2 instance ID; use it with Systems Manager Session Manager.
+    Value: !Ref FaradayGpuDesktop
+  PublicDnsName:
+    Description: Hostname for the Amazon DCV browser client.
+    Value: !GetAtt FaradayGpuDesktop.PublicDnsName
+  DcvUrl:
+    Description: Open this URL after setting the ec2-user password through SSM.
+    Value: !Sub https://${FaradayGpuDesktop.PublicDnsName}:8443
+  SecurityGroupId:
+    Value: !Ref FaradaySecurityGroup
+  Region:
+    Value: !Ref AWS::Region
