@@ -158,7 +158,7 @@ Resources:
 
           # Verify the NVIDIA driver before marking bootstrap complete.
           nvidia-smi
-          printf '%s\\n' 'Bootstrap complete. Set ec2-user password with SSM, then connect to DCV on TCP/8443.' > /opt/faraday/DEPLOYMENT-STATUS.txt
+          printf '%s\n' 'Bootstrap complete. Set ec2-user password with SSM, then connect to DCV on TCP/8443.' > /opt/faraday/DEPLOYMENT-STATUS.txt
           touch /var/log/faraday-bootstrap.complete
 
 Outputs:
