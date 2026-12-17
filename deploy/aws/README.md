@@ -6,10 +6,10 @@ This deployment runs the **existing, pinned standalone simulator** in a remote d
 
 - Navier–Stokes: the existing C++/WebAssembly solver, executed on the CPU.
 - Granular model: the existing JavaScript implementation, executed on the CPU.
-- Rendering: the existing WebGL path; the remote desktop's NVIDIA GPU can accelerate supported graphics operations.
+- Rendering: the existing WebGL path; the Amazon DCV Linux X11 console session has direct access to the attached NVIDIA GPU for supported hardware-accelerated OpenGL operations. Chrome must still report hardware acceleration for this to be effective.
 - No CUDA/WebGPU solver, GPU granular solver, or GPU compute acceleration is included in this deployment.
 
-The initial default is EC2 `g5.xlarge` with an AWS Deep Learning Base GPU AMI (NVIDIA driver included), Amazon DCV, and a browser desktop. AWS G5 uses an NVIDIA A10G GPU. This is a remote desktop host, not a solver port.
+The initial default is EC2 `g5.xlarge` with an AWS Deep Learning Base GPU AMI (NVIDIA driver included), Amazon DCV, and a browser desktop. AWS G5 uses an NVIDIA A10G GPU. The template configures an X11 console session; it does not configure DCV virtual-session GPU sharing. This is a remote desktop host, not a solver port.
 
 ## Requirements
 
@@ -52,7 +52,7 @@ aws cloudformation deploy --region "$AWS_REGION" \
 
 If the account has no default VPC/public subnet, create or select a suitable VPC and public subnet, then pass their IDs. Do not broaden the DCV ingress range to make deployment easier.
 
-CloudFormation waits for the EC2 bootstrap signal. Bootstrap installs the desktop, DCV server/web viewer, NVIDIA-enabled desktop path, and the exact standalone simulator from source commit `6dfea3deacb8e9fd245cd81e12a83b9e267f06f8`.
+CloudFormation `CREATE_COMPLETE` confirms resource creation only; it does not wait for the user-data bootstrap to finish. Bootstrap installs the desktop, DCV server/web viewer, NVIDIA X11 configuration, and the exact standalone simulator from source commit `6dfea3deacb8e9fd245cd81e12a83b9e267f06f8`. Do not proceed until Systems Manager reports the node online and `/var/log/faraday-bootstrap.complete` exists.
 
 ## First connection
 
@@ -82,6 +82,7 @@ Inside the remote desktop:
 - Start the existing 3D simulation and verify the existing solver status/diagnostics.
 - Confirm the granular layer animates and the surface remains solver-driven.
 - In Chrome, open `chrome://gpu` and inspect WebGL/graphics feature status. The remote desktop GPU is being used only if Chrome reports hardware acceleration and the session is actually using the NVIDIA device.
+- In the SSM terminal, inspect `sudo cat /var/log/Xorg.0.log` for NVIDIA driver initialization and run `sudo nvidia-smi` while the browser is open.
 - Use `nvidia-smi` from the SSM terminal to confirm the GPU driver/device. This alone does not prove that the simulator's solver uses the GPU.
 
 A successful EC2/DCV connection is a deployment check, not proof of physical-model validity or solver correctness. Existing project acceptance checks still apply.
