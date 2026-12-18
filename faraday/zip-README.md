@@ -63,6 +63,15 @@ curvature exactly with the same book procedures and holds the solver's own
 manufactured surfaces. `dns/MODEL.md` states what it derives, how it decides,
 and what it measured, including the pinned rim row, which does not converge.
 
+`dns/check-vedic-library.py` adds an independent exact-arithmetic gate for all
+29 numbered methods. It checks canonical examples, algebraic identities,
+dispatch, exact rational outputs and invalid-domain rejection. It does not
+establish a performance advantage or make GRVQ physical claims.
+
+`dns/vedic_bridge.py` exports a versioned, source-pinned JSON coefficient
+record with exact numerator/denominator pairs and a SHA-256 digest for
+downstream research. The bridge is not called by the Navier–Stokes solver.
+
 Run the focused checks from this folder:
 
 ```
@@ -70,6 +79,7 @@ node dns/check-surface-pressure.mjs
 node faraday/check-general.mjs
 python3 dns/check-book-pressure.py
 python3 dns/check-book-surface.py
+python3 dns/check-vedic-library.py
 ```
 
 ## Sand coupled to the 3D solver
