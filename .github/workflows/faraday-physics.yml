@@ -30,6 +30,9 @@ jobs:
           python -m pip install sympy==1.14.0
           npm install --prefix "${RUNNER_TEMP}/faraday-parser" --ignore-scripts acorn@8.18.0
           echo "ACORN=${RUNNER_TEMP}/faraday-parser/node_modules/acorn" >> "$GITHUB_ENV"
+      - name: Independently verify all 29 exact Vedic methods
+        if: matrix.tree == '.'
+        run: python3 "$GITHUB_WORKSPACE/dns/check-vedic-library.py"
       - name: Prepare selected source tree
         env:
           FARADAY_TARGET: ${{ matrix.tree }}
@@ -84,3 +87,28 @@ jobs:
         run: |
           node faraday/check-zip.mjs
           node faraday/check-bundle.mjs
+
+  exports:
+    name: Build current Faraday download exports
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install deterministic ZIP builder
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zip
+      - name: Build standalone simulator package ZIP from current sources
+        run: node faraday/build-zip.mjs "$RUNNER_TEMP/faraday-cell.zip"
+      - name: Build standalone HTML from current sources
+        run: node faraday/build-standalone.mjs "$RUNNER_TEMP/faraday-cell-standalone.html"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: faraday-cell-export-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/faraday-cell.zip
+            ${{ runner.temp }}/faraday-cell-standalone.html
+          if-no-files-found: error
+          retention-days: 30
