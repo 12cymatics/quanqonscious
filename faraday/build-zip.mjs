@@ -85,6 +85,9 @@ export const ZIP_EPOCH = Date.UTC(2026, 0, 1)/1000;
 export const MANIFEST = [
   'cymatic.html',
   'vedic_book.py',
+  'dns/vedic_bridge.py',
+  'dns/VEDIC-GRVQ-INTEGRATION.md',
+  'dns/check-vedic-library.py',
 
   'faraday/kernel.js',
   'faraday/render-gl.js',
