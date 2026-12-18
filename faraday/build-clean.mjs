@@ -385,7 +385,7 @@ export const PROSE_EDITS = [
    output does not merely restate the edit that produced it. */
 export const REMOVED_PROSE = [
   'Sheldrake &amp; Sheldrake 2017', 'Not started. Open index.html', 'This simulator requires JavaScript',
-  'No substitute simulation has been loaded', 'Canvas rendering started', 'Starting the simulator', 'The deck above decides onset', 'General nonlinear experiments use the entered SI properties',
+  'No substitute simulation has been loaded', 'Starting the simulator',
   'Initial values are editable examples', 'Kinematic viscosity is μ/ρ',
   'One incompressible Newtonian liquid in a rigid circular cylinder',
   'Set the experiment inputs and press Run 3D solver',
