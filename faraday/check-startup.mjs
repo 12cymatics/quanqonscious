@@ -38,8 +38,8 @@ context.FARADAY_STARTUP.ready();
 assert.match(status.textContent, /Interface ready/);
 assert.equal(context.FARADAY_STARTUP.drawn, true);
 assert.match(html, /updateRunStatus\(clock, inputError\)/, 'solver status is updated from actual worker clocks');
-assert.match(html, /Modal diagnostic selected\. This is a reference visualization, not a nonlinear Navier–Stokes result\./,
-  'modal-only output is labelled as a diagnostic');
+assert.match(html, /Modal diagnostic selected · reference only · nonlinear NS off/,
+  'modal-only output is explicitly distinguished from nonlinear Navier–Stokes');
 handlers.get('error')({ message: 'required kernel missing' });
 assert.match(status.textContent, /required kernel missing/);
 assert.match(status.textContent, /No substitute/);
