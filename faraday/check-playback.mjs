@@ -19,7 +19,7 @@ const context = vm.createContext({
   $: id => ({ addEventListener: (event, handler) => listeners.set(`${id}:${event}`, handler) }),
   now: 1000,
 });
-vm.runInContext('let running = true, t0 = performance.now(), simT = 0, dirty = false, renderError = null;', context);
+vm.runInContext('let useSolver = false, running = true, t0 = performance.now(), simT = 0, dirty = false, renderError = null;', context);
 vm.runInContext(handlers, context);
 vm.runInContext(clock + '} finally {} }', context);
 const value = expression => vm.runInContext(expression, context);
