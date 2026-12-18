@@ -96,7 +96,6 @@ for sid,(run,expected) in cases.items():
         eq(result.value,expected,f"method {sid}: canonical exact result")
     yes(all(isinstance(c,sp.Rational) for c in result.spectral_coefficients),
         f"method {sid}: output coefficients are exact rationals")
-    checks += 1
 
 # Independent algebraic identities, not only comparison against fixed outputs.
 eq(19*int("".join(map(str,cases[1][0]().value))),10**18-1,"1/19 repetend identity")
