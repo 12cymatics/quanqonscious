@@ -84,3 +84,38 @@ jobs:
         run: |
           node faraday/check-zip.mjs
           node faraday/check-bundle.mjs
+
+  exports:
+    name: Build downloadable Faraday exports
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install ZIP builder
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zip unzip
+      - name: Build and validate current source exports
+        run: |
+          node faraday/check-standalone.mjs
+          node faraday/build-zip.mjs
+          node faraday/build-standalone.mjs
+          node faraday/check-zip.mjs
+          test -s faraday-cell.zip
+          test -s faraday-cell-standalone.html
+          test -s faraday-cell/index.html
+      - name: Upload ready-to-download simulator exports
+        uses: actions/upload-artifact@v4
+        with:
+          name: faraday-cell-export-${{ github.sha }}
+          path: |
+            faraday-cell.zip
+            faraday-cell-standalone.html
+            faraday-cell/index.html
+            faraday-cell/README.md
+            faraday-cell/START-HERE.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
