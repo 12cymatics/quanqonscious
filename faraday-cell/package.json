@@ -1,0 +1,42 @@
+{
+  "name": "faraday-cell",
+  "version": "1.0.0",
+  "description": "Nonlinear three-dimensional Faraday-wave simulator",
+  "private": true,
+  "type": "commonjs",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./cell3d": "./dns/faraday-cell3d.js",
+    "./cell3d/wasm": "./dns/faraday-cell3d-wasm.js",
+    "./observation": "./dns/cell3d-observation.js",
+    "./tracers": "./dns/cell3d-tracers.js",
+    "./scene3d": "./faraday/scene3d.js",
+    "./kernel": "./faraday/kernel.js",
+    "./disc": "./dns/faraday-disc.js",
+    "./polynomial": "./dns/vedic-polynomial.js",
+    "./operators": "./dns/vedic-operators.js",
+    "./fluid": "./dns/vedic-fluid.js",
+    "./standalone.html": "./faraday-cell-standalone.html"
+  },
+  "files": [
+    "index.js",
+    "index.html",
+    "faraday-cell-standalone.html",
+    "cymatic.html",
+    "README.md",
+    "START-HERE.txt",
+    "faraday/",
+    "dns/",
+    "boundary/",
+    "fsi/",
+    "docs/"
+  ],
+  "scripts": {
+    "test": "node --test ./check-package-api.test.mjs",
+    "test:full": "node ./run-checks.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
