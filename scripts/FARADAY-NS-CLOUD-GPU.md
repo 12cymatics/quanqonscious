@@ -24,6 +24,13 @@ The Colab launcher accepts these environment variables:
 | NS_ENGINE | cpp | Existing C++ solver compiled to WebAssembly (js is the reference) |
 | NS_THREADS | 8 | Node worker threads for the solver's explicit viscous/advection terms |
 | NS_PERIODS | 1 | Initial-mode periods to evolve |
+| NS_FRAMES | 6 | Observation frames |
+| NS_RADIUS_M | 0.012125 | Cell radius in metres |
+| NS_DEPTH_M | 0.003 | Liquid depth in metres |
+| NS_DENSITY | 998.2041322005837 | Fluid density in kg/m³ |
+| NS_NU | 1.0035510043427237e-6 | Kinematic viscosity in m²/s |
+| NS_GAMMA | 0.07273614042160757 | Surface tension in N/m |
+| NS_GRAVITY | 9.80665 | Gravity in m/s² |
 | NS_MODE | 4 | Initial radial/azimuthal mode index |
 | NS_REL | 0.15 | Initial displacement as a fraction of liquid depth |
 | NS_FREQ | 0 | Drive frequency in Hz; zero selects the solver's twice-initial-mode default |
@@ -34,7 +41,7 @@ The Colab launcher accepts these environment variables:
 
 Example:
 
-    NS_THREADS=16 NS_PERIODS=2 NS_MODE=6 NS_ACCEL=18 NS_FREQ=240 NS_NR=24 bash scripts/colab_run_real_hybrid_gpu.sh
+    NS_THREADS=16 NS_PERIODS=2 NS_MODE=6 NS_ACCEL=18 NS_FREQ=240 NS_NR=24 NS_NTH=64 NS_NZ=12 bash scripts/colab_run_real_hybrid_gpu.sh
 
 ## Reports
 
