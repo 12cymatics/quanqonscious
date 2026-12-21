@@ -379,6 +379,11 @@ def run_all(args: argparse.Namespace) -> Dict[str, Any]:
     if len(gains) != args.quantum_gain_count:
         die("Quantum gain table length mismatch.", ASSERTION_FAILURE)
 
+    # Start the real Faraday solver on the cloud host CPU while the CUDA schedules
+    # execute on the GPU. Both workloads have independent state and reports.
+    ns_executor = futures.ThreadPoolExecutor(max_workers=1) if not args.skip_ns else None
+    ns_future = ns_executor.submit(run_faraday_ns_cloud, args) if ns_executor else None
+
     serial, serial_trace = run_serial_schedule(psi0.clone(), gains, neigh, comp, hw, args.steps)
     concurrent, concurrent_trace = run_concurrent_schedule(psi0.clone(), gains, neigh, comp, hw, args.steps)
     parallel, parallel_trace = run_parallel_schedule(psi0.clone(), gains, neigh, comp, hw, args.steps)
@@ -391,11 +396,14 @@ def run_all(args: argparse.Namespace) -> Dict[str, Any]:
         if abs(e - 1.0) > args.energy_tolerance:
             die(f"{label} energy invariant failed: {e} outside tolerance {args.energy_tolerance}.", ASSERTION_FAILURE)
 
-    faraday_ns = None if args.skip_ns else run_faraday_ns_cloud(args)
+    faraday_ns = ns_future.result() if ns_future else None
+    if ns_executor:
+        ns_executor.shutdown(wait=True)
 
     return {
         "schema_version": SCHEMA_VERSION,
         "mode": "HYBRID_REAL_GPU_ONLY_WITH_FARADAY_NS" if faraday_ns else "HYBRID_REAL_GPU_ONLY",
+        "execution_plan": "CUDA/CUDA-Q GPU schedules overlapped with the Float64 Faraday host-CPU solver" if faraday_ns else "CUDA/CUDA-Q GPU schedules only",
         "faraday_ns": faraday_ns,
         "sutra_count": len(SUTRA_NAMES),
         "sutra_names": list(SUTRA_NAMES),
