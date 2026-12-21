@@ -20,7 +20,7 @@ The Colab launcher accepts these environment variables:
 | STEPS | 256 | CUDA Vedic evolution steps |
 | SHOTS | 4096 | CUDA-Q samples per quantum phase probe |
 | NS_ENGINE | cpp | Existing C++ solver compiled to WebAssembly (js is the reference) |
-| NS_THREADS | host logical CPU count | Node worker threads for the solver's explicit viscous/advection terms |
+| NS_THREADS | 8 | Node worker threads for the solver's explicit viscous/advection terms |
 | NS_PERIODS | 1 | Initial-mode periods to evolve |
 | NS_MODE | 4 | Initial radial/azimuthal mode index |
 | NS_REL | 0.15 | Initial displacement as a fraction of liquid depth |
