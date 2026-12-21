@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-STEPS="\${STEPS:-256}"
-SHOTS="\${SHOTS:-4096}"
-OUTPUT="\${OUTPUT:-runs/hybrid_real_gpu_report.json}"
-NS_THREADS="\${NS_THREADS:-$(nproc)}"
-NS_PERIODS="\${NS_PERIODS:-1}"
-NS_ENGINE="\${NS_ENGINE:-cpp}"
-NS_MODE="\${NS_MODE:-4}"
-NS_REL="\${NS_REL:-0.15}"
-NS_FREQ="\${NS_FREQ:-0}"
-NS_ACCEL="\${NS_ACCEL:-0}"
-NS_NR="\${NS_NR:-12}"
-NS_NTH="\${NS_NTH:-24}"
-NS_NZ="\${NS_NZ:-8}"
+STEPS="${STEPS:-256}"
+SHOTS="${SHOTS:-4096}"
+OUTPUT="${OUTPUT:-runs/hybrid_real_gpu_report.json}"
+NS_THREADS="${NS_THREADS:-8}"
+NS_PERIODS="${NS_PERIODS:-1}"
+NS_ENGINE="${NS_ENGINE:-cpp}"
+NS_MODE="${NS_MODE:-4}"
+NS_REL="${NS_REL:-0.15}"
+NS_FREQ="${NS_FREQ:-0}"
+NS_ACCEL="${NS_ACCEL:-0}"
+NS_NR="${NS_NR:-12}"
+NS_NTH="${NS_NTH:-24}"
+NS_NZ="${NS_NZ:-8}"
 
 if ! command -v nvidia-smi >/dev/null 2>&1; then
   echo "GPU runtime required: nvidia-smi is not available." >&2
@@ -34,7 +34,7 @@ fi
 
 echo "NVIDIA cloud GPU:"
 nvidia-smi
-echo "Faraday NS: engine=\${NS_ENGINE}, threads=\${NS_THREADS}, periods=\${NS_PERIODS}, grid=\${NS_NR}x\${NS_NTH}x\${NS_NZ}"
+echo "Faraday NS: engine=${NS_ENGINE}, threads=${NS_THREADS}, periods=${NS_PERIODS}, grid=${NS_NR}x${NS_NTH}x${NS_NZ}"
 
 python3 -m pip install --upgrade pip setuptools wheel
 python3 -m pip install --upgrade numpy pandas sympy matplotlib scipy cirq qiskit qiskit-aer cuda-quantum
@@ -48,16 +48,16 @@ PY
 
 python3 scripts/verify_heavy_dependencies.py
 python3 scripts/run_hybrid_gpu_real.py \
-  --steps "\${STEPS}" \
-  --shots "\${SHOTS}" \
-  --output "\${OUTPUT}" \
-  --ns-engine "\${NS_ENGINE}" \
-  --ns-threads "\${NS_THREADS}" \
-  --ns-periods "\${NS_PERIODS}" \
-  --ns-mode "\${NS_MODE}" \
-  --ns-relative-amplitude "\${NS_REL}" \
-  --ns-frequency "\${NS_FREQ}" \
-  --ns-acceleration "\${NS_ACCEL}" \
-  --ns-radial-cells "\${NS_NR}" \
-  --ns-azimuthal-cells "\${NS_NTH}" \
-  --ns-depth-cells "\${NS_NZ}"
+  --steps "${STEPS}" \
+  --shots "${SHOTS}" \
+  --output "${OUTPUT}" \
+  --ns-engine "${NS_ENGINE}" \
+  --ns-threads "${NS_THREADS}" \
+  --ns-periods "${NS_PERIODS}" \
+  --ns-mode "${NS_MODE}" \
+  --ns-relative-amplitude "${NS_REL}" \
+  --ns-frequency "${NS_FREQ}" \
+  --ns-acceleration "${NS_ACCEL}" \
+  --ns-radial-cells "${NS_NR}" \
+  --ns-azimuthal-cells "${NS_NTH}" \
+  --ns-depth-cells "${NS_NZ}"
