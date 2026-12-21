@@ -32,7 +32,7 @@ The Colab launcher accepts these environment variables:
 
 Example:
 
-    NS_THREADS=16 NS_PERIODS=2 NS_MODE=6 NS_ACCEL=18 NS_FREQ=240 bash scripts/colab_run_real_hybrid_gpu.sh
+    NS_THREADS=16 NS_PERIODS=2 NS_MODE=6 NS_ACCEL=18 NS_FREQ=240 NS_NR=24 bash scripts/colab_run_real_hybrid_gpu.sh
 
 ## Reports
 
