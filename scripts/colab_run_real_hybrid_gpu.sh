@@ -5,6 +5,10 @@ STEPS="${STEPS:-256}"
 SHOTS="${SHOTS:-4096}"
 OUTPUT="${OUTPUT:-runs/hybrid_real_gpu_report.json}"
 NS_THREADS="${NS_THREADS:-8}"
+if [ "$NS_THREADS" -gt "$NS_NR" ]; then
+  echo "NS_THREADS must be <= NS_NR (radial cells); got $NS_THREADS threads and NS_NR=$NS_NR." >&2
+  exit 2
+fi
 NS_PERIODS="${NS_PERIODS:-1}"
 NS_ENGINE="${NS_ENGINE:-cpp}"
 NS_MODE="${NS_MODE:-4}"
@@ -24,10 +28,19 @@ if ! command -v nvidia-smi >/dev/null 2>&1; then
   exit 97
 fi
 
-if ! command -v node >/dev/null 2>&1; then
-  echo "Installing Node.js for the committed Faraday NS solver..."
+NODE_MAJOR=0
+if command -v node >/dev/null 2>&1; then
+  NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
+fi
+if [ "$NODE_MAJOR" -lt 18 ]; then
+  echo "Installing Node.js 20 for the committed Faraday NS solver..."
   apt-get update
-  apt-get install -y nodejs npm
+  apt-get install -y ca-certificates curl gnupg
+  mkdir -p /etc/apt/keyrings
+  curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg
+  echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_20.x nodistro main" > /etc/apt/sources.list.d/nodesource.list
+  apt-get update
+  apt-get install -y nodejs
 fi
 
 NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
