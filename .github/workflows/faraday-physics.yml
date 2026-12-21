@@ -89,7 +89,9 @@ jobs:
           node faraday/check-bundle.mjs
       - name: Verify cloud GPU runner invokes the current Faraday NS solver
         if: matrix.tree == '.'
-        run: python3 scripts/check_faraday_ns_cloud.py
+        run: |
+          python3 -m py_compile scripts/run_hybrid_gpu_real.py scripts/run_faraday_ns_cloud.py scripts/check_faraday_ns_cloud.py
+          python3 scripts/check_faraday_ns_cloud.py
 
   exports:
     name: Build current Faraday download exports
