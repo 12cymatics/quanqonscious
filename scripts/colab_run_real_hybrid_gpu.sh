@@ -4,11 +4,6 @@ set -euo pipefail
 STEPS="${STEPS:-256}"
 SHOTS="${SHOTS:-4096}"
 OUTPUT="${OUTPUT:-runs/hybrid_real_gpu_report.json}"
-NS_THREADS="${NS_THREADS:-8}"
-if [ "$NS_THREADS" -gt "$NS_NR" ]; then
-  echo "NS_THREADS must be <= NS_NR (radial cells); got $NS_THREADS threads and NS_NR=$NS_NR." >&2
-  exit 2
-fi
 NS_PERIODS="${NS_PERIODS:-1}"
 NS_ENGINE="${NS_ENGINE:-cpp}"
 NS_MODE="${NS_MODE:-4}"
@@ -18,11 +13,11 @@ NS_ACCEL="${NS_ACCEL:-0}"
 NS_NR="${NS_NR:-12}"
 NS_NTH="${NS_NTH:-24}"
 NS_NZ="${NS_NZ:-8}"
+NS_THREADS="${NS_THREADS:-8}"
 if [ "$NS_THREADS" -lt 1 ] || [ "$NS_THREADS" -gt "$NS_NR" ]; then
   echo "NS_THREADS must be between 1 and NS_NR (radial cells); got $NS_THREADS threads and NS_NR=$NS_NR." >&2
   exit 2
 fi
-
 if ! command -v nvidia-smi >/dev/null 2>&1; then
   echo "GPU runtime required: nvidia-smi is not available." >&2
   exit 97
