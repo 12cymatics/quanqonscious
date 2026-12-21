@@ -22,7 +22,7 @@ The Colab launcher accepts these environment variables:
 | STEPS | 256 | CUDA Vedic evolution steps |
 | SHOTS | 4096 | CUDA-Q samples per quantum phase probe |
 | NS_ENGINE | cpp | Existing C++ solver compiled to WebAssembly (js is the reference) |
-| NS_THREADS | 8 | Node worker threads for the solver's explicit viscous/advection terms |
+| NS_THREADS | min(8, available CPU cores, radial cells) | Node worker threads for the solver's explicit viscous/advection terms |
 | NS_PERIODS | 1 | Initial-mode periods to evolve |
 | NS_FRAMES | 6 | Observation frames |
 | NS_RADIUS_M | 0.012125 | Cell radius in metres |
@@ -50,8 +50,8 @@ runs/hybrid_real_gpu_report_faraday_ns.json, contains the exact solver command,
 configuration, parsed diagnostics and full solver transcript.
 
 The report identifies execution backends separately. The CUDA/CUDA-Q workload uses
-the NVIDIA GPU. The committed Faraday C++/WebAssembly solver uses Float64 arithmetic
-on the cloud host CPU, with Node worker threads for explicit terms. The NS result is
+the NVIDIA GPU while the committed Faraday C++/WebAssembly solver advances concurrently
+using Float64 arithmetic on the cloud host CPU, with Node worker threads for explicit terms. The NS result is
 not labelled as GPU-computed. The existing dns/faraday_cell3d.cpp and
 dns/faraday-cell3d.js implementations, boundary conditions, adaptive time-step
 logic, pressure projection, energy accounting and divergence diagnostics remain the
