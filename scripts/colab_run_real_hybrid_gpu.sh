@@ -22,7 +22,11 @@ NS_GAMMA="${NS_GAMMA:-0.07273614042160757}"
 NS_GRAVITY="${NS_GRAVITY:-9.80665}"
 NS_R_STRETCH="${NS_R_STRETCH:-2.2}"
 NS_Z_STRETCH="${NS_Z_STRETCH:-2.2}"
-NS_THREADS="${NS_THREADS:-8}"
+if [ -z "${NS_THREADS:-}" ]; then
+  NS_THREADS="$(nproc)"
+  if [ "$NS_THREADS" -gt 8 ]; then NS_THREADS=8; fi
+  if [ "$NS_THREADS" -gt "$NS_NR" ]; then NS_THREADS="$NS_NR"; fi
+fi
 if [ "$NS_THREADS" -lt 1 ] || [ "$NS_THREADS" -gt "$NS_NR" ]; then
   echo "NS_THREADS must be between 1 and NS_NR (radial cells); got $NS_THREADS threads and NS_NR=$NS_NR." >&2
   exit 2
