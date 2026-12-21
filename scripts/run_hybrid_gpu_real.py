@@ -475,8 +475,8 @@ def main() -> int:
     if args.quantum_gain_count != 29:
         die("--quantum-gain-count must remain 29 for the full sutra catalogue.", ASSERTION_FAILURE)
     if not args.skip_ns:
-        if args.ns_threads < 1 or args.ns_periods <= 0 or args.ns_frames < 1:
-            die("Faraday NS threads, periods and frames must be positive.", ASSERTION_FAILURE)
+        if args.ns_threads < 1 or args.ns_threads > args.ns_radial_cells or args.ns_periods <= 0 or args.ns_frames < 1:
+            die("Faraday NS requires 1 <= threads <= radial cells, with positive periods and frames.", ASSERTION_FAILURE)
         if args.ns_frequency < 0 or args.ns_acceleration < 0:
             die("Faraday NS drive frequency and peak acceleration must be nonnegative.", ASSERTION_FAILURE)
 
@@ -484,7 +484,7 @@ def main() -> int:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     print(json.dumps({
-        "status": "PASS_REAL_GPU_HYBRID",
+        "status": "PASS_REAL_GPU_HYBRID_WITH_FARADAY_NS" if payload.get("faraday_ns") else "PASS_REAL_GPU_HYBRID",
         "output": str(args.output),
         "serial_checksum": payload["serial"]["checksum"],
         "concurrent_checksum": payload["concurrent"]["checksum"],
