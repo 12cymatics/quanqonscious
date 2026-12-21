@@ -1,45 +1,141 @@
 #!/usr/bin/env python3
-"""Fast structural checks for the Faraday-to-cloud-runner integration."""
+import argparse
+import hashlib
+import json
+import math
+import tempfile
 from pathlib import Path
-from types import SimpleNamespace
 
-from run_faraday_ns_cloud import build_ns_command, parse_ns_summary
-
-ROOT = Path(__file__).resolve().parents[1]
-ARGS = SimpleNamespace(
-    ns_engine="cpp", ns_threads=8, ns_periods=1.25, ns_frames=6, ns_mode=4,
-    ns_relative_amplitude=0.15, ns_frequency=180.0, ns_acceleration=9.8,
-    ns_radius_m=0.012125, ns_depth_m=0.003, ns_density=998.2,
-    ns_kinematic_viscosity=1.0e-6, ns_surface_tension=0.0727, ns_gravity=9.80665,
-    ns_radial_cells=24, ns_azimuthal_cells=64, ns_depth_cells=12,
-    ns_radial_stretch=2.2, ns_depth_stretch=2.2,
+import numpy as np
+from run_faraday_ns_cloud import (
+    ROOT,
+    add_ns_options,
+    ns_parameters,
+    run_faraday_ns_cloud,
 )
 
-command = build_ns_command(ARGS, ROOT, "/usr/bin/node")
-assert command[0] == "/usr/bin/node"
-assert command[1] == str(ROOT / "dns" / "run-cell3d.mjs")
-for expected in ("--engine", "cpp", "--threads", "8", "--periods", "1.25",
-                 "--contact", "pinned", "--nr", "24", "--nth", "64", "--nz", "12"):
-    assert expected in command, expected
 
-sample = """\
-grid            24 x 64 x 12  (graded r 2.2, sigma 2.2)
-engine          dns/faraday_cell3d.wasm, the C++ transcription on 8 threads
-mode            m = 4
-drive           a = 9.8 m/s^2 at 180 Hz
-step 250   t = 1.25e-2 / 1.25e-2 s   peak |eta| = 0.4512 mm (15.04% of h)
-   energy  total 1.2345e-6 J  (k 1.0e-7 + h 4.0e-7 + c 7.0e-7)   max |div u| = 2.2e-11
-   clocks  physics 0.012500 s   wall 2.500 s   200.0x slower than real time
+def calculate(directory, engine, acceleration=18, threads=2):
+    parser = argparse.ArgumentParser()
+    add_ns_options(parser)
+    args = parser.parse_args(
+        [
+            "--ns-engine",
+            engine,
+            "--ns-threads",
+            str(threads),
+            "--ns-periods",
+            "0.08",
+            "--ns-frames",
+            "4",
+            "--ns-mode",
+            "2",
+            "--ns-radial-index",
+            "2",
+            "--ns-relative-amplitude",
+            "0.08",
+            "--ns-frequency",
+            "130",
+            "--ns-acceleration",
+            str(acceleration),
+            "--ns-radius-m",
+            "0.015",
+            "--ns-depth-m",
+            "0.004",
+            "--ns-radial-cells",
+            "8",
+            "--ns-azimuthal-cells",
+            "12",
+            "--ns-depth-cells",
+            "5",
+            "--ns-radial-stretch",
+            "1.5",
+            "--ns-depth-stretch",
+            "1.1",
+            "--output",
+            str(directory / f"{engine}-{threads}-{acceleration}.json"),
+        ]
+    )
+    report = run_faraday_ns_cloud(args)
+    assert report == json.loads(Path(report["report_path"]).read_text())
+    command = report["command"]
+    assert command[1] == str(ROOT / "dns" / "run-cell3d.mjs")
+    assert dict(zip(command[2::2], command[3::2], strict=True)) == {
+        k: str(v) for k, v in ns_parameters(args).items()
+    }
+    cfg = report["configuration"]
+    assert cfg["grid"] == [8, 12, 5] and cfg["contact_line"] == "pinned"
+    assert cfg["engine"] == engine and cfg["threads"] == threads
+    assert cfg["mode_m"] == 2 and cfg["radial_index_n"] == 2
+    assert math.isclose(cfg["drive_frequency_hz"], 130, rel_tol=1e-15)
+    assert cfg["peak_acceleration_m_s2"] == acceleration
+    start = report["initial"]
+    assert math.isclose(start["wavenumber_m_inv"] * cfg["radius_m"], 8.417244140399864, rel_tol=1e-13)
+    metrics = report["metrics"]
+    assert metrics["frame_count"] == 4 and metrics["step_count"] >= 4
+    assert metrics["pressure_iterations"] > 0
+    assert 0 <= metrics["max_pressure_relative_residual"] < 1e-11
+    assert metrics["final_total_energy_j"] == report["frames"][-1]["energy_j"]["total"]
+    assert metrics["final_max_divergence"] == report["frames"][-1]["max_divergence_s_inv"]
+    assert (
+        metrics["final_wall_to_physics_ratio"]
+        == metrics["final_wall_time_s"] / metrics["final_physics_time_s"]
+    )
+    assert report["execution"]["cuda_momentum_steps"] == (
+        metrics["step_count"] if engine == "cuda" else 0
+    )
+    path = directory / report["fields"]["file"]
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == report["fields"]["sha256"]
+    with np.load(path, allow_pickle=False) as fields:
+        arrays = dict(fields)
+    shapes = {
+        "radius_faces_m": (9,),
+        "sigma_faces": (6,),
+        "theta_faces_rad": (13,),
+        "time_s": (5,),
+        "eta_m": (5, 8, 12),
+        "eta_rate_m_s": (5, 8, 12),
+        "u_m_s": (9, 12, 5),
+        "v_m_s": (8, 12, 5),
+        "w_m_s": (8, 12, 6),
+        "omega_m_s": (8, 12, 6),
+        "pressure_pa": (8, 12, 5),
+    }
+    assert {k: a.shape for k, a in arrays.items()} == shapes
+    assert all(a.dtype == np.float64 and np.isfinite(a).all() for a in arrays.values())
+    for key in ("radius_faces_m", "sigma_faces", "theta_faces_rad", "time_s"):
+        assert np.all(np.diff(arrays[key]) > 0)
+    np.testing.assert_allclose(
+        arrays["time_s"] * start["mode_frequency_hz"], np.arange(5) * 0.02, atol=0, rtol=1e-15
+    )
+    assert arrays["time_s"][-1] == metrics["final_physics_time_s"]
+    assert not np.array_equal(arrays["eta_m"][0], arrays["eta_m"][-1])
+    for field in ("u_m_s", "v_m_s", "w_m_s", "omega_m_s", "pressure_pa", "eta_rate_m_s"):
+        assert np.any(arrays[field])
+    return arrays
 
-done            250 steps, 6 frames shown
-step range      1.0e-6 to 5.0e-5 s, from the evolving state
-wall clock      2.500 s for 0.012500 s of physics = 200.0x slower than real time
-per step        10.000 ms
-"""
-summary = parse_ns_summary(sample)
-assert summary["step_count"] == 250
-assert summary["final_physics_time_s"] == "0.012500"
-assert summary["final_max_divergence"] == "2.2e-11"
-assert summary["final_wall_to_physics_ratio"] == "200.0"
-assert summary["final_total_energy_j"] == "1.2345e-6"
-print("Faraday cloud runner wiring: command construction and solver diagnostics passed.")
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--cuda", action="store_true", help="Require the compiled CUDA module and a physical GPU"
+    )
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        reference = calculate(root, "cpp")
+        free = calculate(root, "cpp", acceleration=0)
+        np.testing.assert_array_equal(free["eta_m"][0], reference["eta_m"][0])
+        assert not np.array_equal(free["eta_m"][-1], reference["eta_m"][-1])
+        for engine in ["js", "cuda"] if args.cuda else ["js"]:
+            for threads in (1, 2):
+                candidate = calculate(root, engine, threads=threads)
+                for field, values in reference.items():
+                    np.testing.assert_array_equal(
+                        candidate[field], values, err_msg=f"{engine} {threads} {field}"
+                    )
+                print(f"{engine}, {threads} threads, all trajectory and final field arrays equal C++")
+
+
+if __name__ == "__main__":
+    main()

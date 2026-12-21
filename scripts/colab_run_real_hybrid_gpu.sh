@@ -1,97 +1,86 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
-STEPS="${STEPS:-256}"
-SHOTS="${SHOTS:-4096}"
-OUTPUT="${OUTPUT:-runs/hybrid_real_gpu_report.json}"
-NS_PERIODS="${NS_PERIODS:-1}"
-NS_ENGINE="${NS_ENGINE:-cpp}"
-NS_MODE="${NS_MODE:-4}"
-NS_REL="${NS_REL:-0.15}"
-NS_FREQ="${NS_FREQ:-0}"
-NS_ACCEL="${NS_ACCEL:-0}"
-NS_NR="${NS_NR:-12}"
-NS_NTH="${NS_NTH:-24}"
-NS_NZ="${NS_NZ:-8}"
-NS_FRAMES="${NS_FRAMES:-6}"
-NS_RADIUS_M="${NS_RADIUS_M:-0.012125}"
-NS_DEPTH_M="${NS_DEPTH_M:-0.003}"
-NS_DENSITY="${NS_DENSITY:-998.2041322005837}"
-NS_NU="${NS_NU:-1.0035510043427237e-6}"
-NS_GAMMA="${NS_GAMMA:-0.07273614042160757}"
-NS_GRAVITY="${NS_GRAVITY:-9.80665}"
-NS_R_STRETCH="${NS_R_STRETCH:-2.2}"
-NS_Z_STRETCH="${NS_Z_STRETCH:-2.2}"
-if [ -z "${NS_THREADS:-}" ]; then
-  NS_THREADS="$(nproc)"
-  if [ "$NS_THREADS" -gt 8 ]; then NS_THREADS=8; fi
-  if [ "$NS_THREADS" -gt "$NS_NR" ]; then NS_THREADS="$NS_NR"; fi
-fi
-if [ "$NS_THREADS" -lt 1 ] || [ "$NS_THREADS" -gt "$NS_NR" ]; then
-  echo "NS_THREADS must be between 1 and NS_NR (radial cells); got $NS_THREADS threads and NS_NR=$NS_NR." >&2
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+export NS_ENGINE="${NS_ENGINE:-cuda}"
+export PYTHONUNBUFFERED=1
+case "$NS_ENGINE" in
+  cuda|js|cpp) ;;
+  *) echo "NS_ENGINE must be cuda, cpp or js." >&2; exit 2 ;;
+esac
+if [[ "$(uname -sm)" != "Linux x86_64" ]]; then
+  echo "The cloud launcher targets x86_64 Linux." >&2
   exit 2
 fi
-if ! command -v nvidia-smi >/dev/null 2>&1; then
-  echo "GPU runtime required: nvidia-smi is not available." >&2
-  exit 97
+mode="${1:-run}"
+case "$mode" in
+  --prepare-l4-image|--run-l4-image) cache=/opt/faraday/runtime ;;
+  run) cache="${XDG_CACHE_HOME:-$HOME/.cache}/faraday-ns" ;;
+  *) echo "Invalid cloud launch mode." >&2; exit 2 ;;
+esac
+if [[ "$mode" != --prepare-l4-image ]]; then
+  command -v nvidia-smi >/dev/null || { echo "Select an NVIDIA GPU runtime." >&2; exit 97; }
+  nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv
 fi
-
-NODE_MAJOR=0
-if command -v node >/dev/null 2>&1; then
-  NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
-fi
-if [ "$NODE_MAJOR" -lt 18 ]; then
-  echo "Installing Node.js 20 for the committed Faraday NS solver..."
-  apt-get update
-  apt-get install -y ca-certificates curl gnupg
-  mkdir -p /etc/apt/keyrings
-  curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg
-  echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_20.x nodistro main" > /etc/apt/sources.list.d/nodesource.list
-  apt-get update
-  apt-get install -y nodejs
-fi
-
-NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
-if [ "$NODE_MAJOR" -lt 18 ]; then
-  echo "Node.js 18 or newer is required for the Faraday solver; found $(node --version)." >&2
-  exit 98
-fi
-
-echo "NVIDIA cloud GPU:"
-nvidia-smi
-echo "Faraday NS: engine=${NS_ENGINE}, threads=${NS_THREADS}, periods=${NS_PERIODS}, grid=${NS_NR}x${NS_NTH}x${NS_NZ}"
-
-python3 -m pip install --upgrade pip setuptools wheel
-python3 -m pip install --upgrade numpy pandas sympy matplotlib scipy cirq qiskit qiskit-aer cuda-quantum
-
-python3 - <<'PY'
+read -r cuda_major arch python_version < <(python3 - "$mode" <<'PY'
+import sys
 import torch
-if not torch.cuda.is_available():
-    raise SystemExit('GPU runtime required: torch.cuda.is_available() is false.')
-print('torch', torch.__version__, 'cuda', torch.version.cuda, 'device', torch.cuda.get_device_name(0))
+if not (3, 11) <= sys.version_info[:2] <= (3, 14):
+    raise SystemExit("Use Python 3.11 through 3.14.")
+if not torch.version.cuda:
+    raise SystemExit("A CUDA-enabled PyTorch runtime is required.")
+major = torch.version.cuda.split(".")[0]
+if sys.argv[1] == "--prepare-l4-image":
+    capability = (8, 9)
+else:
+    if not torch.cuda.is_available():
+        raise SystemExit("PyTorch cannot access the GPU.")
+    capability = torch.cuda.get_device_capability(0)
+    if sys.argv[1] == "--run-l4-image" and capability != (8, 9):
+        raise SystemExit("The L4 image requires an sm_89 GPU.")
+if major not in ("12", "13") or capability < (7, 5):
+    raise SystemExit(f"Unsupported CUDA {major} or GPU capability {capability}.")
+print(major, "sm_%d%d" % capability, "%d.%d" % sys.version_info[:2])
 PY
-
-python3 scripts/verify_heavy_dependencies.py
-python3 scripts/run_hybrid_gpu_real.py \
-  --steps "${STEPS}" \
-  --shots "${SHOTS}" \
-  --output "${OUTPUT}" \
-  --ns-engine "${NS_ENGINE}" \
-  --ns-threads "${NS_THREADS}" \
-  --ns-periods "${NS_PERIODS}" \
-  --ns-mode "${NS_MODE}" \
-  --ns-relative-amplitude "${NS_REL}" \
-  --ns-frequency "${NS_FREQ}" \
-  --ns-acceleration "${NS_ACCEL}" \
-  --ns-radial-cells "${NS_NR}" \
-  --ns-azimuthal-cells "${NS_NTH}" \
-  --ns-depth-cells "${NS_NZ}" \
-  --ns-frames "${NS_FRAMES}" \
-  --ns-radius-m "${NS_RADIUS_M}" \
-  --ns-depth-m "${NS_DEPTH_M}" \
-  --ns-density "${NS_DENSITY}" \
-  --ns-kinematic-viscosity "${NS_NU}" \
-  --ns-surface-tension "${NS_GAMMA}" \
-  --ns-gravity "${NS_GRAVITY}" \
-  --ns-radial-stretch "${NS_R_STRETCH}" \
-  --ns-depth-stretch "${NS_Z_STRETCH}"
+)
+node_release=node-v26.15.1-linux-x64
+node_sha=382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae
+export PATH="$cache/$node_release/bin:$PATH"
+export NODE_INCLUDE_DIR="$cache/$node_release/include/node"
+export CUDA_ARCH="$arch"
+export FARADAY_CUDA_ADDON="$cache/cell3d-cuda-$arch.node"
+env_dir="$cache/python$python_version-cu$cuda_major-q0.17.0"
+python="$env_dir/bin/python"
+if [[ "$mode" != --run-l4-image ]]; then
+  mkdir -p "$cache"
+  work="$(mktemp -d "$cache/build.XXXXXXXX")"
+  trap 'rm -rf "$work"' EXIT
+  if [[ ! -x "$cache/$node_release/bin/node" ]]; then
+    curl --fail --location --silent --show-error --retry 3 \
+      "https://nodejs.org/dist/v26.15.1/$node_release.tar.xz" -o "$work/node.tar.xz"
+    printf '%s  %s\n' "$node_sha" "$work/node.tar.xz" | sha256sum --check -
+    tar -xJf "$work/node.tar.xz" -C "$work"
+    mv -nT "$work/$node_release" "$cache/$node_release"
+  fi
+  if [[ "$NS_ENGINE" == cuda || "$mode" == --prepare-l4-image ]]; then
+    command -v nvcc >/dev/null || { echo "CUDA advection requires nvcc in PATH." >&2; exit 97; }
+    bash dns/build-cuda-cell3d.sh "$work/cell3d-cuda.node"
+    if [[ "$mode" == --prepare-l4-image ]]; then
+      mv "$work/cell3d-cuda.node" "$FARADAY_CUDA_ADDON"
+    else
+      export FARADAY_CUDA_ADDON="$work/cell3d-cuda.node"
+    fi
+  fi
+  python3 -m venv --without-pip --system-site-packages "$env_dir"
+  "$python" -m pip install --disable-pip-version-check --quiet \
+    "cuda-quantum-cu${cuda_major}==0.17.0" "sympy==1.14.0" numpy scipy pandas matplotlib cirq-core
+fi
+[[ -x "$cache/$node_release/bin/node" && -x "$python" ]]
+if [[ "$NS_ENGINE" == cuda ]]; then
+  [[ -s "$FARADAY_CUDA_ADDON" ]]
+fi
+if [[ "$mode" == --prepare-l4-image ]]; then
+  exit 0
+fi
+"$python" scripts/verify_heavy_dependencies.py
+echo "Faraday engine $NS_ENGINE on $arch with Node $(node --version)"
+"$python" scripts/run_hybrid_gpu_real.py
