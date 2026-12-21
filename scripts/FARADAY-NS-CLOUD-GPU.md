@@ -1,5 +1,7 @@
 # Faraday Navier–Stokes in the cloud GPU workflow
 
+Open the ready-to-run [Google Colab notebook](https://colab.research.google.com/github/12cymatics/quanqonscious/blob/feature/faraday-ns-cloud-gpu-integration/notebooks/faraday_ns_cloud_gpu.ipynb) with an NVIDIA GPU runtime selected.
+
 The cloud entrypoint now runs two real workloads in one report:
 
 1. The existing 29-method CUDA/CUDA-Q hybrid workload, which requires an NVIDIA CUDA GPU.
