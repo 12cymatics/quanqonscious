@@ -145,6 +145,7 @@ def run_faraday_ns_cloud(args: Any) -> dict[str, Any]:
         "solver_engine": "C++ compiled to WebAssembly (Float64)",
         "solver_execution_device": "cloud host CPU",
         "parallel_execution": f"Node.js worker_threads ({args.ns_threads} requested thread(s))",
+        "concurrent_with_gpu": "CUDA/CUDA-Q tensor schedules in the parent cloud workflow",
         "gpu_execution_note": (
             "This is the actual Faraday NS solver running inside the same cloud GPU job. "
             "The existing CUDA/CUDA-Q workload uses the NVIDIA GPU; the Faraday C++/WASM "
