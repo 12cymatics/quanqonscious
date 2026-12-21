@@ -178,7 +178,7 @@ def run_faraday_ns_cloud(args: Any) -> dict[str, Any]:
     }
     out = Path(args.output).expanduser().resolve()
     report_path = out.with_name(out.stem + "_faraday_ns.json")
+    report["report_path"] = str(report_path)
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    report["report_path"] = str(report_path)
     return report
