@@ -13,6 +13,15 @@ NS_ACCEL="${NS_ACCEL:-0}"
 NS_NR="${NS_NR:-12}"
 NS_NTH="${NS_NTH:-24}"
 NS_NZ="${NS_NZ:-8}"
+NS_FRAMES="${NS_FRAMES:-6}"
+NS_RADIUS_M="${NS_RADIUS_M:-0.012125}"
+NS_DEPTH_M="${NS_DEPTH_M:-0.003}"
+NS_DENSITY="${NS_DENSITY:-998.2041322005837}"
+NS_NU="${NS_NU:-1.0035510043427237e-6}"
+NS_GAMMA="${NS_GAMMA:-0.07273614042160757}"
+NS_GRAVITY="${NS_GRAVITY:-9.80665}"
+NS_R_STRETCH="${NS_R_STRETCH:-2.2}"
+NS_Z_STRETCH="${NS_Z_STRETCH:-2.2}"
 NS_THREADS="${NS_THREADS:-8}"
 if [ "$NS_THREADS" -lt 1 ] || [ "$NS_THREADS" -gt "$NS_NR" ]; then
   echo "NS_THREADS must be between 1 and NS_NR (radial cells); got $NS_THREADS threads and NS_NR=$NS_NR." >&2
@@ -72,4 +81,13 @@ python3 scripts/run_hybrid_gpu_real.py \
   --ns-acceleration "${NS_ACCEL}" \
   --ns-radial-cells "${NS_NR}" \
   --ns-azimuthal-cells "${NS_NTH}" \
-  --ns-depth-cells "${NS_NZ}"
+  --ns-depth-cells "${NS_NZ}" \
+  --ns-frames "${NS_FRAMES}" \
+  --ns-radius-m "${NS_RADIUS_M}" \
+  --ns-depth-m "${NS_DEPTH_M}" \
+  --ns-density "${NS_DENSITY}" \
+  --ns-kinematic-viscosity "${NS_NU}" \
+  --ns-surface-tension "${NS_GAMMA}" \
+  --ns-gravity "${NS_GRAVITY}" \
+  --ns-radial-stretch "${NS_R_STRETCH}" \
+  --ns-depth-stretch "${NS_Z_STRETCH}"
