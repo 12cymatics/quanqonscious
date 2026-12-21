@@ -70,6 +70,27 @@ the exact book-derived verification needs Python 3 and SymPy 1.14.0, and rebuild
 the WebAssembly checks needs clang with the wasm32 target and lld. The application
 itself does not call an external API or require those verification tools.
 
+## Node.js package API
+
+The package entrypoint exposes the same solver, renderer, observation, tracer,
+linear-theory, axisymmetric-disc and polynomial modules used by the application.
+Install the directory as a local package with `npm install /path/to/faraday-cell`,
+then import the namespaced CommonJS API:
+
+```js
+const { cell3d, observation, tracers, scene3d, kernel } = require("faraday-cell");
+const { FaradayCell3D, suggestCell3DGrid } = cell3d;
+```
+
+Individual modules are also available as `faraday-cell/cell3d`,
+`faraday-cell/observation`, `faraday-cell/tracers`, `faraday-cell/scene3d`,
+`faraday-cell/kernel`, `faraday-cell/disc`, `faraday-cell/polynomial`,
+`faraday-cell/operators` and `faraday-cell/fluid`. The compiled solver binding
+is `faraday-cell/cell3d/wasm`; the standalone browser application is exported
+as `faraday-cell/standalone.html`. The package has no runtime npm dependencies.
+Run `npm test --prefix faraday-cell` to verify the package entrypoint and an
+evolved nonlinear solver frame.
+
 ## Book polynomial methods
 
 All 29 named book methods and their derived polynomial extensions are mapped in
