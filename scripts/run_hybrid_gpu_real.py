@@ -396,9 +396,11 @@ def run_all(args: argparse.Namespace) -> Dict[str, Any]:
         if abs(e - 1.0) > args.energy_tolerance:
             die(f"{label} energy invariant failed: {e} outside tolerance {args.energy_tolerance}.", ASSERTION_FAILURE)
 
-    faraday_ns = ns_future.result() if ns_future else None
-    if ns_executor:
-        ns_executor.shutdown(wait=True)
+    try:
+        faraday_ns = ns_future.result() if ns_future else None
+    finally:
+        if ns_executor:
+            ns_executor.shutdown(wait=True)
 
     return {
         "schema_version": SCHEMA_VERSION,
