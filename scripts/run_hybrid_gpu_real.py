@@ -441,7 +441,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--energy-tolerance", type=float, default=1e-10)
     parser.add_argument("--skip-ns", action="store_true", help="run only the 29-sutra CUDA workload")
     parser.add_argument("--ns-engine", choices=("cpp", "js"), default="cpp")
-    parser.add_argument("--ns-threads", type=int, default=max(1, min(8, os.cpu_count() or 1)))
+    parser.add_argument("--ns-threads", type=int, default=None)
     parser.add_argument("--ns-periods", type=float, default=1.0)
     parser.add_argument("--ns-frames", type=int, default=6)
     parser.add_argument("--ns-mode", type=int, default=4)
@@ -466,6 +466,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
+    if args.ns_threads is None:
+        args.ns_threads = max(1, min(8, os.cpu_count() or 1, args.ns_radial_cells))
     if args.steps <= 0:
         die("--steps must be positive.", ASSERTION_FAILURE)
     if args.shots <= 0:
