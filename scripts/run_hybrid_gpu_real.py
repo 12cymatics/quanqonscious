@@ -29,6 +29,8 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Sequence, Tuple
 
+from run_faraday_ns_cloud import run_faraday_ns_cloud
+
 import torch
 import cudaq
 
@@ -389,9 +391,12 @@ def run_all(args: argparse.Namespace) -> Dict[str, Any]:
         if abs(e - 1.0) > args.energy_tolerance:
             die(f"{label} energy invariant failed: {e} outside tolerance {args.energy_tolerance}.", ASSERTION_FAILURE)
 
+    faraday_ns = None if args.skip_ns else run_faraday_ns_cloud(args)
+
     return {
         "schema_version": SCHEMA_VERSION,
-        "mode": "HYBRID_REAL_GPU_ONLY",
+        "mode": "HYBRID_REAL_GPU_ONLY_WITH_FARADAY_NS" if faraday_ns else "HYBRID_REAL_GPU_ONLY",
+        "faraday_ns": faraday_ns,
         "sutra_count": len(SUTRA_NAMES),
         "sutra_names": list(SUTRA_NAMES),
         "execution_classes": {
@@ -434,6 +439,26 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--shots", type=int, default=4096)
     parser.add_argument("--quantum-gain-count", type=int, default=29)
     parser.add_argument("--energy-tolerance", type=float, default=1e-10)
+    parser.add_argument("--skip-ns", action="store_true", help="run only the 29-sutra CUDA workload")
+    parser.add_argument("--ns-engine", choices=("cpp", "js"), default="cpp")
+    parser.add_argument("--ns-threads", type=int, default=max(1, min(8, os.cpu_count() or 1)))
+    parser.add_argument("--ns-periods", type=float, default=1.0)
+    parser.add_argument("--ns-frames", type=int, default=6)
+    parser.add_argument("--ns-mode", type=int, default=4)
+    parser.add_argument("--ns-relative-amplitude", type=float, default=0.15)
+    parser.add_argument("--ns-frequency", type=float, default=0.0)
+    parser.add_argument("--ns-acceleration", type=float, default=0.0)
+    parser.add_argument("--ns-radius-m", type=float, default=12.125e-3)
+    parser.add_argument("--ns-depth-m", type=float, default=3e-3)
+    parser.add_argument("--ns-density", type=float, default=998.2041322005837)
+    parser.add_argument("--ns-kinematic-viscosity", type=float, default=1.0035510043427237e-6)
+    parser.add_argument("--ns-surface-tension", type=float, default=0.07273614042160757)
+    parser.add_argument("--ns-gravity", type=float, default=9.80665)
+    parser.add_argument("--ns-radial-cells", type=int, default=12)
+    parser.add_argument("--ns-azimuthal-cells", type=int, default=24)
+    parser.add_argument("--ns-depth-cells", type=int, default=8)
+    parser.add_argument("--ns-radial-stretch", type=float, default=2.2)
+    parser.add_argument("--ns-depth-stretch", type=float, default=2.2)
     parser.add_argument("--output", type=Path, default=Path("runs/hybrid_real_gpu_report.json"))
     return parser
 
@@ -447,6 +472,11 @@ def main() -> int:
         die("--shots must be positive.", ASSERTION_FAILURE)
     if args.quantum_gain_count != 29:
         die("--quantum-gain-count must remain 29 for the full sutra catalogue.", ASSERTION_FAILURE)
+    if not args.skip_ns:
+        if args.ns_threads < 1 or args.ns_periods <= 0 or args.ns_frames < 1:
+            die("Faraday NS threads, periods and frames must be positive.", ASSERTION_FAILURE)
+        if args.ns_frequency < 0 or args.ns_acceleration < 0:
+            die("Faraday NS drive frequency and peak acceleration must be nonnegative.", ASSERTION_FAILURE)
 
     payload = run_all(args)
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -459,6 +489,9 @@ def main() -> int:
         "parallel_checksum": payload["parallel"]["checksum"],
         "cuda_device_name": payload["environment"]["cuda_device_name"],
         "cudaq_target": payload["environment"]["cudaq_target"],
+        "faraday_ns_status": payload["faraday_ns"]["status"] if payload.get("faraday_ns") else "SKIPPED",
+        "faraday_ns_steps": payload["faraday_ns"]["metrics"].get("step_count") if payload.get("faraday_ns") else None,
+        "faraday_ns_report": payload["faraday_ns"].get("report_path") if payload.get("faraday_ns") else None,
     }, indent=2))
     return 0
 
