@@ -1,5 +1,6 @@
 #include "cell3d-transport.hpp"
 extern "C" {
+#ifdef __wasm__
 void* memset(void* dst, int c, unsigned long n){
 unsigned char* q = (unsigned char*)dst;
 for (unsigned long i = 0; i < n; i++) q[i] = (unsigned char)c;
@@ -11,6 +12,7 @@ const unsigned char* q = (const unsigned char*)src;
 for (unsigned long i = 0; i < n; i++) d[i] = q[i];
 return dst;
 }
+#endif
 #define CELL3D_GRAVITY_UNSET (-1.0e308)
 static double gEff = CELL3D_GRAVITY_UNSET;
 static const int ARENA = 12000000;

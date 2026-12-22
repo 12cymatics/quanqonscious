@@ -37,7 +37,7 @@ if(mode==='manual'&&(grid.nth%2||grid.nth<=2*seedMode))throw new RangeError('Ang
 if(mode==='manual'&&grid.nr*grid.nth*grid.nz>250000)throw new RangeError('The explicit grid exceeds the 250,000-cell solver arena.');
 const engine=byId('basin-engine').value,threads=number('basin-threads',1,CELL3D_CORES,true);
 if(mode==='manual'&&threads>grid.nr)throw new RangeError('Solver threads cannot exceed the number of radial rows.');
-if(!['cpp','js'].includes(engine))throw new RangeError('Choose the C++ or JavaScript engine.');
+if(engine==='cuda'){if(!globalThis.FARADAY_LIVE_CLIENT||threads!==1)throw new RangeError('CUDA needs a connected Colab session and one pressure solver.')}else if(!['cpp','js'].includes(engine))throw new RangeError('Choose an available solver engine.');
 return{experiment,frequencyHz,strokeUm,grid,engine,threads};
 }
 function format(value,digits=3){return Number(value.toPrecision(digits)).toLocaleString('en-US',{maximumFractionDigits:9})}
@@ -97,6 +97,20 @@ byId('medium').addEventListener('change',()=>{const preset=presets[byId('medium'
 byId('salinity').addEventListener('input',()=>{manualSurface=false;manualViscosity=false;schedulePhysical()});
 byId('surface-tension').addEventListener('input',()=>{manualSurface=true;schedulePhysical()});byId('viscosity').addEventListener('input',()=>{manualViscosity=true;schedulePhysical()});
 for(const id of['basin-seed-mode','basin-seed-amplitude','basin-gravity']){byId(id).addEventListener('input',schedulePhysical);byId(id).addEventListener('change',schedulePhysical)}
+if(globalThis.FARADAY_LIVE_CLIENT){
+const engine=byId('basin-engine'),threads=byId('basin-threads');
+engine.prepend(new Option('Colab GPU · CUDA + C++','cuda',true,true));
+engine.value='cuda';
+function hardware(){
+const gpu=engine.value==='cuda';
+if(gpu)threads.value='1';
+threads.disabled=gpu;
+setText('basin-processor',gpu?'GPU':'CPU');
+threads.previousElementSibling.textContent=gpu?'Pressure solver threads':'Solver threads';
+}
+hardware();
+engine.addEventListener('change',hardware);
+}
 for(const id of['basin-engine','basin-threads'])byId(id).addEventListener('change',schedulePhysical);
 for(const id of gridIds){byId(id).addEventListener('input',()=>{byId('basin-grid-preset').value='manual';schedulePhysical()});byId(id).addEventListener('change',schedulePhysical)}
 byId('basin-grid-preset').addEventListener('change',()=>{const selected=byId('basin-grid-preset').value,values=gridPresets[selected];if(values)gridIds.forEach((id,i)=>{byId(id).value=String(values[i])});for(const id of gridIds)byId(id).disabled=selected==='auto';schedulePhysical()});
@@ -115,9 +129,9 @@ function refresh(now){
 if(disposed)return;
 if(now-lastTime>120){lastTime=now;const c=CELL3D.clocks(),scene=UNIFIED3D.scene.stats(),history=UNIFIED3D.historyState();
 const status=inputError?'CHECK INPUT':pending?'APPLYING':c.err?'STOPPED':c.starting?'STARTING':c.live?'RUNNING':c.have||c.ready?'PAUSED':'READY';
-setText('basin-live-status',status);setText('basin-state-status',status);setText('basin-engine-status',cell3dEngine==='cpp'?'WASM':'JAVASCRIPT');setText('basin-pause',(pending?runningIntent:c.live||initialAutostart)?'PAUSE':'RESUME');setText('basin-run',c.have||c.ready||c.starting?'RESTART':'START');
+setText('basin-live-status',status);setText('basin-state-status',status);setText('basin-engine-status',cell3dEngine==='cuda'?(c.accelerator?.device||'COLAB CUDA'):cell3dEngine==='cpp'?'WASM':'JAVASCRIPT');setText('basin-pause',(pending?runningIntent:c.live||initialAutostart)?'PAUSE':'RESUME');setText('basin-run',c.have||c.ready||c.starting?'RESTART':'START');
 const current=history.frames.findLast(frame=>frame.time===history.currentTime);const shown=current?.time||0;setText('basin-physical-time',(history.following?'Computed time':'Recorded time')+' · '+(shown*1000).toFixed(6)+' ms · '+(current?.steps||0).toLocaleString()+' steps');
-setText('basin-motion-status',inputError?'Correct the entered values.':pending?'Applying the new physical inputs…':c.err?'Solver stopped · '+c.err:c.starting?c.phase:c.have?(c.live?'Evolving':'Paused')+' · '+format(c.physT*freq,5)+' drive cycles · '+format(c.perStep,4)+' ms per CPU step':'Specified initial surface · zero initial velocity');
+setText('basin-motion-status',inputError?'Correct the entered values.':pending?'Applying the new physical inputs…':c.err?'Solver stopped · '+c.err:c.starting?c.phase:c.have?(c.live?'Evolving':'Paused')+' · '+format(c.physT*freq,5)+' drive cycles · '+format(c.perStep,4)+(c.engine==='cuda'?' ms per solver step · '+format(c.accelerator.receivedStepsPerSecond,4)+' steps/s live':' ms per CPU step'):'Specified initial surface · zero initial velocity');
 setText('basin-renderer',scene.renderer+' · height ×'+byId('basin-height-gain').value+' · fixed colour scale '+byId('basin-colour-scale').value+' µm');
 if(!inputError)setText('basin-error',c.err||byId('sceneError').textContent||'');
 byId('startupStatus').hidden=FARADAY_STARTUP.drawn&&!FARADAY_STARTUP.failed;
