@@ -1,6 +1,6 @@
 # Faraday waves on Google Colab and Cloud Batch
 
-[Open the GPU notebook](https://colab.research.google.com/github/12cymatics/quanqonscious/blob/feature/faraday-ns-cloud-gpu-integration/notebooks/faraday_ns_cloud_gpu.ipynb). Choose **Runtime → Change runtime type → GPU** and **Run all**. The notebook loads the head of PR #210. Set `SOURCE_REF` to a full Git commit to reproduce a particular revision.
+[Open the GPU notebook](https://colab.research.google.com/github/12cymatics/quanqonscious/blob/feature/faraday-ns-cloud-gpu-integration/notebooks/faraday_ns_cloud_gpu.ipynb). Choose **Runtime → Change runtime type → GPU** and **Run all**. The notebook loads [solver revision 8d3932d6](https://github.com/12cymatics/quanqonscious/commit/8d3932d69252a8bce13ece9d66a1e14012af6026) and verifies the checkout before launch. Change `SOURCE_REF` to another full Git commit to select a different revision.
 
 The example drives a 3 mm layer of water at 18 m/s² peak acceleration. It records 24 observations over one initial-mode period, plus the initial surface. Drag the frame slider to compare surface height at a fixed colour scale with energy and divergence. Save the ZIP before the runtime disconnects. The example grid and duration are starting values for exploring the response. Establish spatial and time convergence for any physical comparison.
 
