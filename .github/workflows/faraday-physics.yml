@@ -1,9 +1,9 @@
 name: Faraday physics execution
 on:
   push:
-    paths: ['dns/**', 'faraday/**', 'faraday-cell/**', 'faraday-cell.zip', 'boundary/**', 'fsi/**', 'scripts/**', 'notebooks/faraday_ns_cloud_gpu.ipynb', 'cymatic.html', 'vedic_book.py', 'package.json', 'package-lock.json', '.github/workflows/faraday-physics.yml']
+    paths: ['dns/**', 'faraday/**', 'faraday-cell/**', 'faraday-cell.zip', 'boundary/**', 'fsi/**', 'scripts/**', 'notebooks/faraday_ns_cloud_gpu.ipynb', 'notebooks/faraday_ns_batch_gpu.ipynb', 'cymatic.html', 'vedic_book.py', 'package.json', 'package-lock.json', '.github/workflows/faraday-physics.yml']
   pull_request:
-    paths: ['dns/**', 'faraday/**', 'faraday-cell/**', 'faraday-cell.zip', 'boundary/**', 'fsi/**', 'scripts/**', 'notebooks/faraday_ns_cloud_gpu.ipynb', 'cymatic.html', 'vedic_book.py', 'package.json', 'package-lock.json', '.github/workflows/faraday-physics.yml']
+    paths: ['dns/**', 'faraday/**', 'faraday-cell/**', 'faraday-cell.zip', 'boundary/**', 'fsi/**', 'scripts/**', 'notebooks/faraday_ns_cloud_gpu.ipynb', 'notebooks/faraday_ns_batch_gpu.ipynb', 'cymatic.html', 'vedic_book.py', 'package.json', 'package-lock.json', '.github/workflows/faraday-physics.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -112,30 +112,37 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - name: Validate GPU launchers and notebook
+      - name: Validate GPU launchers and notebooks
         run: |
           python -m pip install numpy==2.3.5 nbformat==5.10.4
-          python -m py_compile scripts/run_hybrid_gpu_real.py scripts/run_faraday_ns_cloud.py scripts/check_faraday_ns_cloud.py scripts/gcp/*.py
+          python -m py_compile scripts/run_hybrid_gpu_real.py scripts/run_faraday_ns_cloud.py scripts/check_faraday_ns_cloud.py scripts/gcp/*.py scripts/live/colab.py
           bash -n scripts/colab_run_real_hybrid_gpu.sh
           bash -n dns/build-cuda-cell3d.sh
+          for script in scripts/live/*.sh; do bash -n "$script"; done
+          for script in scripts/live/*.cjs scripts/live/client.js; do node --check "$script"; done
           python - <<'PY'
           import nbformat
-          doc = nbformat.read("notebooks/faraday_ns_cloud_gpu.ipynb", as_version=4)
-          nbformat.validate(doc)
-          for cell in doc.cells:
-              if cell.cell_type == "code":
-                  compile(cell.source, cell.id, "exec")
+          for notebook in ("faraday_ns_cloud_gpu", "faraday_ns_batch_gpu"):
+              doc = nbformat.read(f"notebooks/{notebook}.ipynb", as_version=4)
+              nbformat.validate(doc)
+              for cell in doc.cells:
+                  if cell.cell_type == "code":
+                      compile(cell.source, cell.id, "exec")
           PY
       - name: Compare the complete driven trajectory and final fields across host engines
         run: python scripts/check_faraday_ns_cloud.py
-      - name: Compile the CUDA momentum module for T4 and L4
+      - name: Compile momentum, viscosity, pressure and tracer modules for T4 and L4
         if: ${{ !cancelled() }}
         run: |
           python -m pip install --target "$RUNNER_TEMP/toolkit" nvidia-cuda-nvcc==13.0.88 nvidia-cuda-runtime==13.0.88 nvidia-cuda-crt==13.0.88 nvidia-nvvm==13.0.88
           export PATH="$RUNNER_TEMP/toolkit/nvidia/cu13/bin:$PATH"
           export LIBRARY_PATH="$RUNNER_TEMP/toolkit/nvidia/cu13/lib"
-          CUDA_ARCH=sm_75 bash dns/build-cuda-cell3d.sh "$RUNNER_TEMP/t4.node"
-          CUDA_ARCH=sm_89 bash dns/build-cuda-cell3d.sh "$RUNNER_TEMP/l4.node"
+          for arch in sm_75 sm_89; do
+            export CUDA_ARCH="$arch"
+            bash dns/build-cuda-cell3d.sh "$RUNNER_TEMP/momentum-$arch.node"
+            bash scripts/live/build-native.sh "$RUNNER_TEMP/native-$arch.node"
+            bash scripts/live/build-tracers.sh "$RUNNER_TEMP/tracers-$arch.node"
+          done
 
   exports:
     name: Build current Faraday download exports

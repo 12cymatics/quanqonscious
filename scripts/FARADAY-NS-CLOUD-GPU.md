@@ -1,10 +1,24 @@
 # Faraday waves on Google Colab and Cloud Batch
 
-[Open the GPU notebook](https://colab.research.google.com/github/12cymatics/quanqonscious/blob/feature/faraday-ns-cloud-gpu-integration/notebooks/faraday_ns_cloud_gpu.ipynb). Choose **Runtime → Change runtime type → GPU** and **Run all**. The notebook loads [solver revision 35a8ea9d](https://github.com/12cymatics/quanqonscious/commit/35a8ea9db876f53df9057899266f5184abade8bf) and verifies the checkout before launch. Change `SOURCE_REF` to another full Git commit to select a different revision.
+## Interactive Stone Basin Studio
+
+[Open the live Faraday GPU simulator](https://colab.research.google.com/github/12cymatics/quanqonscious/blob/967060046e7b0597c042a0df6ba3b7ad1e0c4b2c/notebooks/faraday_ns_cloud_gpu.ipynb). Select **Runtime → Change runtime type → T4 GPU** and **Runtime → Run all**. The studio opens in the output below the code. Keep this notebook connected. The launcher checks out [the solver it was built with](https://github.com/12cymatics/quanqonscious/commit/6eea8f0d797bbe06dabc928e6c79adaa9a4a9161) and compiles the CUDA modules for the assigned device.
+
+Use the same drive, depth, vessel, grid and viewing controls as in the standalone HTML. The top bar shows the assigned GPU. Pause preserves the state in the runtime. A restart or a new physical configuration replaces that state. Playback uses the received observations. Save exports before choosing **Runtime → Disconnect and delete runtime**.
+
+The original starting grid and 4,392 Hz drive are preserved. Check the wavelength warning and grid convergence before interpreting the pattern. The solver retains the physical time step constraints when changing the display rate.
+
+CUDA computes momentum advection, cylindrical curvature, viscous fluxes and the adaptive trajectories of 4,096 passive tracers. Native C++ computes the surface stresses, pressure projection and free-surface update. The pressure solver requires a true relative residual below 1e-11. The exact polynomial compiler supplies the binary64 coefficients. A CUDA error stops the run. The C++/WebAssembly and JavaScript settings select the local browser engines explicitly.
+
+The status strip shows milliseconds per computed step and the number of steps received per active second, including transfer time. The session keeps advancing while observations travel to the browser. When multiple updates are waiting it sends the newest complete observation with the accumulated step count and computation time. The solver suspends further advances after ten seconds without a request. The Colab runtime stays allocated until disconnected.
+
+## Recorded runs
+
+[Open the batch GPU notebook](https://colab.research.google.com/github/12cymatics/quanqonscious/blob/967060046e7b0597c042a0df6ba3b7ad1e0c4b2c/notebooks/faraday_ns_batch_gpu.ipynb) for a fixed-duration run with downloadable fields and reports. Choose **Runtime → Change runtime type → GPU** and **Run all**. The batch notebook loads [solver revision 35a8ea9d](https://github.com/12cymatics/quanqonscious/commit/35a8ea9db876f53df9057899266f5184abade8bf) and verifies the checkout before launch. Change `SOURCE_REF` to another full Git commit to select a different revision.
 
 The example drives a 3 mm layer of water at 18 m/s² peak acceleration. It records 24 observations over one initial-mode period, plus the initial surface. Drag the frame slider to compare surface height at a fixed colour scale with energy and divergence. Save the ZIP before the runtime disconnects. The example grid and duration are starting values for exploring the response. Establish spatial and time convergence for any physical comparison.
 
-## Execution
+## Batch execution
 
 The pinned circular cell evolves the nonlinear incompressible free-surface Navier–Stokes equations. CUDA computes all three components of momentum advection and the cylindrical curvature terms on every step. In parallel, CPU workers evaluate the viscous stresses. The host applies the combined momentum increment, solves the pressure projection and advances the surface. A failed CUDA update stops the run. The report counts completed CUDA updates and records their kernel time separately from the end-to-end elapsed time.
 
@@ -55,7 +69,7 @@ The launcher prints the image digest, the command to inspect the job and a uniqu
 
 ## Controls
 
-The table gives the shell and Batch defaults. The notebook overrides acceleration and frame count. Radius and depth in the notebook are in millimetres.
+The table gives the shell and Batch defaults. The batch notebook overrides acceleration and frame count. Radius and depth in the notebook are in millimetres.
 
 | Variable | Default | Meaning |
 |---|---:|---|
