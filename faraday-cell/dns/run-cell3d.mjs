@@ -253,7 +253,7 @@ async function main() {
       momentum.finish(W.views);
       W.stepFinish(dt);
     };
-    const sync = W ? () => W.pullState() : () => S;
+    const sync = W ? () => W.pullPhysicalState() : () => S;
     const L = S.stepLimits();
     const stableDt = S.stableStep();
     const tEnd = o.periods * ((2 * Math.PI) / omega);
