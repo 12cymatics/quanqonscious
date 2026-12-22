@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import math
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -61,7 +62,7 @@ def calculate(directory, engine, acceleration=18, threads=2):
     command = report["command"]
     assert command[1] == str(ROOT / "dns" / "run-cell3d.mjs")
     assert dict(zip(command[2::2], command[3::2], strict=True)) == {
-        k: str(v) for k, v in ns_parameters(args).items()
+        "--" + k: str(v) for k, v in ns_parameters(args).items()
     }
     cfg = report["configuration"]
     assert cfg["grid"] == [8, 12, 5] and cfg["contact_line"] == "pinned"
@@ -121,6 +122,10 @@ def main():
         "--cuda", action="store_true", help="Require the compiled CUDA module and a physical GPU"
     )
     args = parser.parse_args()
+    command = ["node", str(ROOT / "scripts" / "check_faraday_advection.mjs")]
+    if args.cuda:
+        command.append("--cuda")
+    subprocess.run(command, check=True, cwd=ROOT)
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         reference = calculate(root, "cpp")

@@ -58,12 +58,18 @@ jobs:
           appendFileSync(process.env.GITHUB_ENV,'SOURCE_TREE='+root+'\n');
           console.log('Selected '+target+' source tree: '+root);
           JS
+      - name: Verify packaged copies and archive
+        if: always() && matrix.tree == '.'
+        run: |
+          node faraday/check-zip.mjs
+          node faraday/check-bundle.mjs
       - name: Execute every nonbrowser suite against this tree
+        if: ${{ !cancelled() && env.SOURCE_TREE != '' }}
         working-directory: ${{ env.SOURCE_TREE }}
         run: |
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
-          import {spawnSync} from 'node:child_process';
+          import {spawn} from 'node:child_process';
           import {resolve,join} from 'node:path';
           import {pathToFileURL} from 'node:url';
           const root=resolve(process.env.SOURCE_TREE);
@@ -74,19 +80,26 @@ jobs:
           const selected=SUITES.filter(s=>!s.browser);
           if(!selected.length)throw new Error('No calculation suites selected');
           const failed=[];
-          for(const s of selected){
-            console.log('Executing '+join(root,s.file));
-            const r=spawnSync(s.interpreter||process.execPath,[join(root,s.file),...(s.args||[])],{cwd:root,stdio:'inherit'});
-            if(r.status!==0||r.signal||r.error)failed.push({file:s.file,status:r.status,signal:r.signal,error:r.error?.message});
+          const pending=selected.slice().sort((a,b)=>Number(!!b.slow)-Number(!!a.slow));
+          async function lane(){
+            while(pending.length){
+              const s=pending.shift();
+              const file=join(root,s.file);
+              console.log('Executing '+file);
+              await new Promise(resolve=>{
+                const child=spawn(s.interpreter||process.execPath,[file,...(s.args||[])],{cwd:root,stdio:'inherit'});
+                child.once('error',error=>failed.push({file,error:error.message}));
+                child.once('close',(status,signal)=>{
+                  if(status!==0||signal)failed.push({file,status,signal});
+                  resolve();
+                });
+              });
+            }
           }
+          await Promise.all([lane(),lane()]);
           if(failed.length)throw new Error(JSON.stringify(failed,null,2));
           console.log(`${selected.length} calculation suites executed`);
           JS
-      - name: Verify packaged copies and archive
-        if: always() && matrix.tree == '.'
-        run: |
-          node faraday/check-zip.mjs
-          node faraday/check-bundle.mjs
 
   cloud:
     name: Faraday cloud runner and CUDA builds
@@ -116,6 +129,7 @@ jobs:
       - name: Compare the complete driven trajectory and final fields across host engines
         run: python scripts/check_faraday_ns_cloud.py
       - name: Compile the CUDA momentum module for T4 and L4
+        if: ${{ !cancelled() }}
         run: |
           python -m pip install --target "$RUNNER_TEMP/toolkit" nvidia-cuda-nvcc==13.0.88 nvidia-cuda-runtime==13.0.88 nvidia-cuda-crt==13.0.88 nvidia-nvvm==13.0.88
           export PATH="$RUNNER_TEMP/toolkit/nvidia/cu13/bin:$PATH"
