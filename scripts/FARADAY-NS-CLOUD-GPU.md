@@ -8,7 +8,7 @@ The example drives a 3 mm layer of water at 18 m/s² peak acceleration. It recor
 
 The pinned circular cell evolves the nonlinear incompressible free-surface Navier–Stokes equations. CUDA computes all three components of momentum advection and the cylindrical curvature terms on every step. In parallel, CPU workers evaluate the viscous stresses. The host applies the combined momentum increment, solves the pressure projection and advances the surface. A failed CUDA update stops the run. The report counts completed CUDA updates and records their kernel time separately from the end-to-end elapsed time.
 
-The CUDA and WebAssembly versions share [the same transport formulas](../dns/cell3d-transport.hpp). The [stencil compiler](../dns/vedic-fluid.js) retains the raw cubic coefficients and the applied coefficients. On radial and depth lines it corrects the constant and linear flux moments near the ends using the exact rational factor `1 − 16t²(1 − t)²` for normalised position `t`. Periodic angular rows use their full projected coefficients. Coefficient construction uses rational arithmetic. The evolving fields, time integration and projection use Float64.
+The CUDA and WebAssembly versions share [the same transport formulas](../dns/cell3d-transport.hpp). The [stencil compiler](../dns/vedic-fluid.js) retains the raw cubic coefficients and the applied coefficients. On radial lines it enforces the affine volume flux moments across the full radius, including the first rings where the volume contains a factor of r. Depth lines use a correction factor of `1 − 16σ²(1 − σ)²`. Both corrections preserve the original quadratic and cubic flux moments about each face. Periodic angular rows use their full projected coefficients. Coefficient construction uses rational arithmetic. The evolving fields, time integration and projection use Float64.
 
 A separate PyTorch workload runs the serial, concurrent and parallel schedules for the 29 operations. CUDA-Q samples four-qubit circuits on its NVIDIA simulator. Those samples affect the tensor schedules only. The fluid pressure, forcing and surface calculations use the cell parameters and state.
 
@@ -20,7 +20,7 @@ Use x86-64 Linux with an NVIDIA GPU of compute capability 7.5 or newer, a compat
 NS_ACCEL=18 NS_FRAMES=24 bash scripts/colab_run_real_hybrid_gpu.sh
 ```
 
-For a fluid-only run, use Python with NumPy and Node 22 or newer. The second command below runs the driven and unforced comparisons on the host engines and compares all recorded fields with the GPU. It requires the compiled module from the first command.
+For a fluid-only run, use Python with NumPy and Node 22 or newer. The second command below compares all three advection components against the analytic refinement case on flat and deformed surfaces. It then compares the driven and unforced trajectories on the host engines and checks the driven fields against the GPU. It requires the compiled module from the first command.
 
 ```bash
 bash dns/build-cuda-cell3d.sh

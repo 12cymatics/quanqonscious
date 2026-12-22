@@ -312,6 +312,19 @@ Two neighboring four-node flux windows, beginning two indices and one index belo
 
 Only physical boundaries that impose zero through-flow have zero boundary flux. A zero instantaneous \(Q_*\) at an ordinary interior face does not skip its polynomial reconstruction. The projection of a higher-degree product can differ at a point from the unprojected pointwise product; that is the explicitly defined finite-dimensional projection, not a reason to conceal a coefficient or suppress an update.
 
+### Flux moments on bounded lines
+
+Let \(W_{jm}\) denote one raw projected window. Write \(s_j=x_j-x_*\), and let \(D_j\) be the derivative of flux cardinal polynomial \(j\) at the target. The vector \(a\) assigns one half to each adjacent field node. For an interior shared face the applied tensor is
+
+\[
+M_{dm}=\sum_j s_j^d W_{jm},\quad
+\widehat W_{jm}=W_{jm}-\lambda\big[\delta_{j*}(M_{0m}-a_m)+D_j M_{1m}\big].
+\]
+
+Radial flux contains a factor of \(r\). An affine volume flux therefore includes the flow induced by uniform radial speed along a ray. The radial closure uses \(\lambda=1\) throughout the line. This gives that affine term the same two adjacent samples in the flux and its transpose, without a radius-dependent derivative of the interpolation weights near the axis. Along a depth line \(\lambda=1-16\sigma_*^2(1-\sigma_*)^2\) gives the endpoint correction with zero first derivative at each end. Periodic angular rows keep \(W\).
+
+Since \(\sum_jD_j s_j^d\) for \(d=0,1,2,3\) is respectively \(0,1,0,0\), the four centred moments become \((1-\lambda)M_0+\lambda a\), \((1-\lambda)M_1\), \(M_2\) and \(M_3\). The compiler checks these identities and the constant-field row sums as reduced rationals. The two projected windows keep their separate quadratic and cubic moments. The forward and transpose contractions use the same applied tensor. The coefficient export includes both tensors.
+
 ### Coefficient sums in the consumed integrals
 
 For \(A'=P\), coefficient summation after scaling gives
