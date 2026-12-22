@@ -1,9 +1,9 @@
 name: Faraday physics execution
 on:
   push:
-    paths: ['dns/**', 'faraday/**', 'faraday-cell/**', 'faraday-cell.zip', 'boundary/**', 'fsi/**', 'cymatic.html', 'vedic_book.py', 'package.json', 'package-lock.json', '.github/workflows/faraday-physics.yml']
+    paths: ['dns/**', 'faraday/**', 'faraday-cell/**', 'faraday-cell.zip', 'boundary/**', 'fsi/**', 'scripts/**', 'notebooks/faraday_ns_cloud_gpu.ipynb', 'cymatic.html', 'vedic_book.py', 'package.json', 'package-lock.json', '.github/workflows/faraday-physics.yml']
   pull_request:
-    paths: ['dns/**', 'faraday/**', 'faraday-cell/**', 'faraday-cell.zip', 'boundary/**', 'fsi/**', 'cymatic.html', 'vedic_book.py', 'package.json', 'package-lock.json', '.github/workflows/faraday-physics.yml']
+    paths: ['dns/**', 'faraday/**', 'faraday-cell/**', 'faraday-cell.zip', 'boundary/**', 'fsi/**', 'scripts/**', 'notebooks/faraday_ns_cloud_gpu.ipynb', 'cymatic.html', 'vedic_book.py', 'package.json', 'package-lock.json', '.github/workflows/faraday-physics.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,11 +16,11 @@ jobs:
       matrix:
         tree: ['.', 'faraday-cell', 'archive']
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
         with:
-          node-version: '24'
-      - uses: actions/setup-python@v5
+          node-version: '26.15.1'
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install calculation and build dependencies
@@ -88,14 +88,49 @@ jobs:
           node faraday/check-zip.mjs
           node faraday/check-bundle.mjs
 
+  cloud:
+    name: Faraday cloud runner and CUDA builds
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26.15.1'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Validate GPU launchers and notebook
+        run: |
+          python -m pip install numpy==2.3.5 nbformat==5.10.4
+          python -m py_compile scripts/run_hybrid_gpu_real.py scripts/run_faraday_ns_cloud.py scripts/check_faraday_ns_cloud.py scripts/gcp/*.py
+          bash -n scripts/colab_run_real_hybrid_gpu.sh
+          bash -n dns/build-cuda-cell3d.sh
+          python - <<'PY'
+          import nbformat
+          doc = nbformat.read("notebooks/faraday_ns_cloud_gpu.ipynb", as_version=4)
+          nbformat.validate(doc)
+          for cell in doc.cells:
+              if cell.cell_type == "code":
+                  compile(cell.source, cell.id, "exec")
+          PY
+      - name: Compare the complete driven trajectory and final fields across host engines
+        run: python scripts/check_faraday_ns_cloud.py
+      - name: Compile the CUDA momentum module for T4 and L4
+        run: |
+          python -m pip install --target "$RUNNER_TEMP/toolkit" nvidia-cuda-nvcc==13.0.88 nvidia-cuda-runtime==13.0.88 nvidia-cuda-crt==13.0.88 nvidia-nvvm==13.0.88
+          export PATH="$RUNNER_TEMP/toolkit/nvidia/cu13/bin:$PATH"
+          export LIBRARY_PATH="$RUNNER_TEMP/toolkit/nvidia/cu13/lib"
+          CUDA_ARCH=sm_75 bash dns/build-cuda-cell3d.sh "$RUNNER_TEMP/t4.node"
+          CUDA_ARCH=sm_89 bash dns/build-cuda-cell3d.sh "$RUNNER_TEMP/l4.node"
+
   exports:
     name: Build current Faraday download exports
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
         with:
-          node-version: '24'
+          node-version: '26.15.1'
       - name: Install deterministic ZIP builder
         run: |
           sudo apt-get update
@@ -104,7 +139,7 @@ jobs:
         run: node faraday/build-zip.mjs "$RUNNER_TEMP/faraday-cell.zip"
       - name: Build standalone HTML from current sources
         run: node faraday/build-standalone.mjs "$RUNNER_TEMP/faraday-cell-standalone.html"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: faraday-cell-export-${{ github.sha }}
           path: |

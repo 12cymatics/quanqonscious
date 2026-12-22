@@ -151,7 +151,7 @@ kwargs={
 25:dict(a=(1,1),b=(1,2),common=(1,1),numerator_last=2,denominator_last=1),
 26:dict(a=(1,2),b=(3,4)),27:dict(a=1,b=8,c=15,xy=6,yz=22,zx=8),
 28:dict(total=sp.Rational(5,2),split=2,numerator=(0,1),denominator=(1,0),sign=1),
-29:dict(factors=((1,2),(3,4)))}
+29:dict(factors=((1,2),(3,4)))
 }
 for sid in range(1,30):
     result=book.evaluate(sid,**kwargs[sid])

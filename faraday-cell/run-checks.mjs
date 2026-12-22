@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import{spawnSync}from'node:child_process';import{dirname,join}from'node:path';import{fileURLToPath}from'node:url';const HERE=dirname(fileURLToPath(import.meta.url));const SUITES=[  {"name":"dns/check-vedic-polynomial.mjs","file":"dns/check-vedic-polynomial.mjs","slow":false,"browser":false,"interpreter":null,"args":[]},
+import{spawnSync}from'node:child_process';import{dirname,join}from'node:path';import{fileURLToPath}from'node:url';const HERE=dirname(fileURLToPath(import.meta.url));const SUITES=[  {"name":"dns/check-vedic-library.py","file":"dns/check-vedic-library.py","slow":false,"browser":false,"interpreter":"python3","args":[]},
+  {"name":"dns/check-vedic-polynomial.mjs","file":"dns/check-vedic-polynomial.mjs","slow":false,"browser":false,"interpreter":null,"args":[]},
   {"name":"dns/check-vedic-operators.mjs","file":"dns/check-vedic-operators.mjs","slow":false,"browser":false,"interpreter":null,"args":[]},
   {"name":"dns/check-vedic-evolution.mjs","file":"dns/check-vedic-evolution.mjs","slow":false,"browser":false,"interpreter":null,"args":[]},
   {"name":"dns/check-vedic-integration.mjs","file":"dns/check-vedic-integration.mjs","slow":false,"browser":false,"interpreter":null,"args":[]},

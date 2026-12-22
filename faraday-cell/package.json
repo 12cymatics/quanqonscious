@@ -21,6 +21,9 @@
   },
   "files": [
     "index.js",
+    "check-package-api.test.mjs",
+    "run-checks.mjs",
+    "vedic_book.py",
     "index.html",
     "faraday-cell-standalone.html",
     "cymatic.html",

@@ -1,23 +1,5 @@
 #!/usr/bin/env python3
-"""
-Hard GPU HYBRID runner for QuanQonscious.
-
-This is intentionally not a smoke test, not a CPU fallback, and not a monkey-patched
-sample. It refuses to run unless an NVIDIA CUDA GPU is visible to PyTorch and a
-CUDA-Q GPU target can be selected. It then executes the 29-sutra HYBRID catalogue
-as serial, concurrent, and parallel GPU tensor schedules over the Z2^4 tesseract
-substrate, with CUDA-Q kernels executed as the quantum gate layer.
-
-The runner is designed for Google Colab GPU runtimes, local Linux CUDA machines,
-or a self-hosted GitHub Actions GPU runner. Standard GitHub-hosted runners do not
-provide NVIDIA GPUs and will correctly fail at the hardware gate.
-"""
-
-from __future__ import annotations
-
 import argparse
-import concurrent.futures as futures
-import dataclasses
 import hashlib
 import json
 import math
@@ -25,21 +7,30 @@ import os
 import platform
 import subprocess
 import sys
+import threading
 import time
-from pathlib import Path
-from typing import Any, Dict, Iterable, List, Sequence, Tuple
+from collections.abc import Sequence
+from concurrent import futures
+from typing import Any
 
-import torch
 import cudaq
+import torch
+from run_faraday_ns_cloud import (
+    add_ns_options,
+    ns_parameters,
+    run_faraday_ns_cloud,
+    save_json,
+    source_revision,
+)
 
-SCHEMA_VERSION = "quanqonscious.real_gpu_hybrid.v1"
+SCHEMA_VERSION = "quanqonscious.real_gpu_hybrid.v2"
 VERTEX_COUNT = 16
 DIMENSION = 4
 FULL_MASK = 0b1111
 DEFAULT_STEPS = 256
 DEFAULT_SEED = 290435
 
-SUTRA_NAMES: Tuple[str, ...] = (
+SUTRA_NAMES: tuple[str, ...] = (
     "S01_EkadhikenaPurvena",
     "S02_NikhilamNavatashcaramamDashatah",
     "S03_UrdhvaTiryagbhyam",
@@ -115,53 +106,36 @@ def require_real_gpu() -> torch.device:
 
 
 def configure_cudaq_gpu_target() -> str:
-    candidate_targets = ("nvidia", "nvidia-mgpu")
-    target_errors: Dict[str, str] = {}
-    for target in candidate_targets:
-        try:
-            if hasattr(cudaq, "has_target") and not cudaq.has_target(target):
-                target_errors[target] = "cudaq.has_target returned false"
-                continue
-            cudaq.set_target(target)
-            selected = cudaq.get_target()
-            selected_name = selected.name() if hasattr(selected, "name") else str(selected)
-            if "nvidia" not in selected_name.lower():
-                target_errors[target] = f"selected non-NVIDIA target {selected_name!r}"
-                continue
-            return selected_name
-        except Exception as exc:
-            target_errors[target] = repr(exc)
-    die(
-        "No CUDA-Q NVIDIA GPU target could be selected. Target errors: "
-        + json.dumps(target_errors, sort_keys=True)
-    )
-    raise AssertionError("unreachable")
+    if not cudaq.has_target("nvidia"):
+        die("The CUDA-Q NVIDIA target is unavailable on this host.")
+    cudaq.set_target("nvidia", option="fp64")
+    target = cudaq.get_target()
+    if not target.name.startswith("nvidia"):
+        die(f"Expected NVIDIA target, got {target.name!r}")
+    return target.name
 
 
-# CUDA-Q kernels are deliberately small and repeated through the long GPU tensor
-# evolution. This keeps quantum execution real while the heavy vector evolution
-# remains on torch CUDA tensors over the Z2^4 tesseract.
 @cudaq.kernel
 def _phase_probe_kernel(theta: float):
     q = cudaq.qvector(4)
-    h(q[0])  # noqa: F821 - CUDA-Q kernel gate, resolved by the cudaq compiler
-    h(q[1])  # noqa: F821 - CUDA-Q kernel gate, resolved by the cudaq compiler
-    h(q[2])  # noqa: F821 - CUDA-Q kernel gate, resolved by the cudaq compiler
-    h(q[3])  # noqa: F821 - CUDA-Q kernel gate, resolved by the cudaq compiler
-    rz(theta, q[0])  # noqa: F821 - CUDA-Q kernel gate, resolved by the cudaq compiler
-    rx(theta * 0.5, q[1])  # noqa: F821 - CUDA-Q kernel gate, resolved by the cudaq compiler
-    ry(theta * 0.25, q[2])  # noqa: F821 - CUDA-Q kernel gate, resolved by the cudaq compiler
-    cx(q[0], q[3])  # noqa: F821 - CUDA-Q kernel gate, resolved by the cudaq compiler
-    cx(q[1], q[2])  # noqa: F821 - CUDA-Q kernel gate, resolved by the cudaq compiler
-    mz(q)  # noqa: F821 - CUDA-Q kernel gate, resolved by the cudaq compiler
+    h(q[0])
+    h(q[1])
+    h(q[2])
+    h(q[3])
+    rz(theta, q[0])
+    rx(theta * 0.5, q[1])
+    ry(theta * 0.25, q[2])
+    cx(q[0], q[3])
+    cx(q[1], q[2])
+    mz(q)
 
 
 def quantum_phase_gain(theta: float, shots: int) -> float:
     counts = cudaq.sample(_phase_probe_kernel, float(theta), shots_count=int(shots))
-    raw = counts.get_counts()
+    raw = dict(counts.items())
     total = sum(raw.values())
-    if total <= 0:
-        die("CUDA-Q returned zero measurements from the GPU target.", RUNTIME_FAILURE)
+    if total != shots or any(len(k) != 4 or set(k) - {"0", "1"} for k in raw):
+        die("Invalid four-qubit sample or shot count.", RUNTIME_FAILURE)
     parity_sum = 0
     for bitstring, count in raw.items():
         parity = bitstring.count("1") & 1
@@ -179,12 +153,12 @@ def vertices(device: torch.device) -> torch.Tensor:
 def hamming_weights(device: torch.device) -> torch.Tensor:
     vals = []
     for v in range(VERTEX_COUNT):
-        vals.append(bin(v).count("1"))
+        vals.append(v.bit_count())
     return torch.tensor(vals, dtype=torch.float64, device=device)
 
 
 def neighbour_table(device: torch.device) -> torch.Tensor:
-    rows: List[List[int]] = []
+    rows: list[list[int]] = []
     for v in range(VERTEX_COUNT):
         rows.append([v ^ (1 << bit) for bit in range(DIMENSION)])
     return torch.tensor(rows, dtype=torch.long, device=device)
@@ -194,9 +168,7 @@ def complement_table(device: torch.device) -> torch.Tensor:
     return torch.tensor([v ^ FULL_MASK for v in range(VERTEX_COUNT)], dtype=torch.long, device=device)
 
 
-def exact_initial_state(device: torch.device, seed: int) -> torch.Tensor:
-    # Deterministic non-random field over Z2^4. Torch CUDA is still used for all
-    # operations after construction. This avoids RNG backend drift.
+def initial_state(device: torch.device, seed: int) -> torch.Tensor:
     hw = hamming_weights(device)
     idx = torch.arange(1, VERTEX_COUNT + 1, dtype=torch.float64, device=device)
     seed_term = float((seed % 997) + 1) / 997.0
@@ -214,117 +186,84 @@ def checksum_tensor(psi: torch.Tensor) -> str:
     return hashlib.sha256(cpu).hexdigest()
 
 
-def apply_sutra_gpu(
-    psi: torch.Tensor,
-    sutra_id: int,
-    quantum_gain: float,
-    neighbours: torch.Tensor,
-    complements: torch.Tensor,
-    hw: torch.Tensor,
-) -> torch.Tensor:
-    # No CPU fallback: caller owns CUDA-only validation. Every branch returns a
-    # CUDA tensor when input is CUDA.
-    nsum = torch.sum(psi[neighbours], dim=1)
-    comp = psi[complements]
-    q = torch.tensor(quantum_gain, dtype=psi.dtype, device=psi.device)
-    sid = torch.tensor(float(sutra_id), dtype=psi.dtype, device=psi.device)
-    phase = torch.cos((sid + hw) * 0.03125 + q * 0.125)
-
-    if sutra_id in SERIAL_IDS:
-        updated = psi + 0.00625 * phase * nsum - 0.003125 * comp
-    elif sutra_id in PARALLEL_IDS:
-        updated = psi + 0.0046875 * torch.tanh(nsum - comp) + 0.0015625 * q * phase
-    elif sutra_id in CONCURRENT_IDS:
-        updated = psi + 0.0078125 * (comp - psi) * phase + 0.00390625 * torch.roll(psi, shifts=sutra_id % VERTEX_COUNT)
-    else:
-        die(f"Unknown sutra execution class for sutra {sutra_id}.", ASSERTION_FAILURE)
-
-    # Exact projective energy conservation is intentionally explicit: the run
-    # validates no NaN/Inf and records the normalization factor. This is not a
-    # CPU fallback and not a hidden clamp; it is the invariant-preserving layer.
-    norm = torch.linalg.vector_norm(updated)
-    if not bool(torch.isfinite(norm).detach().cpu().item()):
-        die(f"Non-finite norm after sutra {sutra_id}.", RUNTIME_FAILURE)
-    if float(norm.detach().cpu().item()) == 0.0:
-        die(f"Zero norm after sutra {sutra_id}.", RUNTIME_FAILURE)
-    return updated / norm
+def normalized(tensor, label):
+    norm = torch.linalg.vector_norm(tensor, dim=-1, keepdim=True)
+    if not bool((torch.isfinite(norm) & (norm > 0)).all().item()):
+        die(f"Invalid GPU norm at {label}", RUNTIME_FAILURE)
+    return tensor / norm
 
 
-def run_serial_schedule(
-    psi: torch.Tensor,
-    gains: Sequence[float],
-    neighbours: torch.Tensor,
-    complements: torch.Tensor,
-    hw: torch.Tensor,
-    steps: int,
-) -> Tuple[torch.Tensor, List[Dict[str, Any]]]:
-    trace: List[Dict[str, Any]] = []
-    current = psi
-    start = time.perf_counter_ns()
-    for step in range(steps):
-        for sutra_id in range(1, 30):
-            current = apply_sutra_gpu(current, sutra_id, gains[(step + sutra_id) % len(gains)], neighbours, complements, hw)
-        if step in {0, steps // 2, steps - 1}:
-            trace.append({"step": step, "energy": float(energy(current).detach().cpu().item()), "checksum": checksum_tensor(current)})
-    torch.cuda.synchronize()
-    wall_ns = time.perf_counter_ns() - start
-    trace.append({"wall_time_ns": wall_ns})
-    return current, trace
+class Schedule:
+    def __init__(self, gains, neighbours, complements, hw):
+        device = hw.device
+        self.neighbours = neighbours
+        self.complements = complements
+        self.groups = tuple(tuple(sorted(group)) for group in (SERIAL_IDS, PARALLEL_IDS, CONCURRENT_IDS))
+        ids = [sid for group in self.groups for sid in group]
+        if sorted(ids) != list(range(1, 30)):
+            die("Each scheduling ID must occur exactly once", ASSERTION_FAILURE)
+        self.order = torch.tensor([ids.index(n) for n in range(1, 30)], device=device)
+        self.lookup = [torch.tensor([sid - 1 for sid in group], device=device) for group in self.groups]
+        self.rolls = (
+            torch.arange(VERTEX_COUNT, device=device)[None, :] - self.lookup[2][:, None] - 1
+        ) % VERTEX_COUNT
+        self.gains = torch.tensor(
+            [[gains[(t + sid) % len(gains)] for sid in range(1, 30)] for t in range(len(gains))],
+            dtype=hw.dtype,
+            device=device,
+        )[:, :, None]
+        sid = torch.arange(1, 30, device=device, dtype=hw.dtype)[None, :, None]
+        self.phase = torch.cos((sid + hw) * 0.03125 + self.gains * 0.125)
+        weights = torch.tensor(
+            [1.0 + (sid % 7) / 29.0 for sid in range(1, 30)], dtype=hw.dtype, device=device
+        )
+        self.weights = (weights / weights.sum())[:, None]
+
+    def propose(self, psi, step, group, sid=None):
+        rows = self.lookup[group] if sid is None else sid - 1
+        t = step % self.gains.shape[0]
+        phase = self.phase[t, rows]
+        comp = psi[self.complements]
+        if group == 2:
+            shifted = psi[self.rolls] if sid is None else torch.roll(psi, sid % VERTEX_COUNT)
+            out = psi + 0.0078125 * (comp - psi) * phase + 0.00390625 * shifted
+        else:
+            nsum = psi[self.neighbours].sum(dim=1)
+            if group == 0:
+                out = psi + 0.00625 * phase * nsum - 0.003125 * comp
+            else:
+                out = psi + 0.0046875 * torch.tanh(nsum - comp) + 0.0015625 * self.gains[t, rows] * phase
+        return normalized(out, (step, group, sid))
+
+    def run(self, name, psi, steps, ns_future):
+        trace = []
+        torch.cuda.synchronize()
+        start = time.perf_counter_ns()
+        for step in range(steps):
+            if ns_future and ns_future.done():
+                ns_future.result()
+            if name == "serial":
+                for sid in range(1, 30):
+                    group = 0 if sid in SERIAL_IDS else 1 if sid in PARALLEL_IDS else 2
+                    psi = self.propose(psi, step, group, sid)
+            elif name == "concurrent":
+                for group in range(3):
+                    psi = normalized(self.propose(psi, step, group).mean(dim=0), (name, step, group))
+            elif name == "parallel":
+                proposals = torch.cat([self.propose(psi, step, group) for group in range(3)])[self.order]
+                psi = normalized((proposals * self.weights).sum(dim=0), (name, step))
+            else:
+                raise ValueError(name)
+            if step in {0, steps // 2, steps - 1}:
+                trace.append(
+                    {"step": step, "energy": float(energy(psi).item()), "checksum": checksum_tensor(psi)}
+                )
+        torch.cuda.synchronize()
+        trace.append({"wall_time_ns": time.perf_counter_ns() - start})
+        return psi, trace
 
 
-def run_concurrent_schedule(
-    psi: torch.Tensor,
-    gains: Sequence[float],
-    neighbours: torch.Tensor,
-    complements: torch.Tensor,
-    hw: torch.Tensor,
-    steps: int,
-) -> Tuple[torch.Tensor, List[Dict[str, Any]]]:
-    trace: List[Dict[str, Any]] = []
-    current = psi
-    start = time.perf_counter_ns()
-    class_groups = (tuple(sorted(SERIAL_IDS)), tuple(sorted(PARALLEL_IDS)), tuple(sorted(CONCURRENT_IDS)))
-    for step in range(steps):
-        for group in class_groups:
-            proposals = [apply_sutra_gpu(current, sid, gains[(step + sid) % len(gains)], neighbours, complements, hw) for sid in group]
-            stacked = torch.stack(proposals, dim=0)
-            current = torch.mean(stacked, dim=0)
-            current = current / torch.linalg.vector_norm(current)
-        if step in {0, steps // 2, steps - 1}:
-            trace.append({"step": step, "energy": float(energy(current).detach().cpu().item()), "checksum": checksum_tensor(current)})
-    torch.cuda.synchronize()
-    wall_ns = time.perf_counter_ns() - start
-    trace.append({"wall_time_ns": wall_ns})
-    return current, trace
-
-
-def run_parallel_schedule(
-    psi: torch.Tensor,
-    gains: Sequence[float],
-    neighbours: torch.Tensor,
-    complements: torch.Tensor,
-    hw: torch.Tensor,
-    steps: int,
-) -> Tuple[torch.Tensor, List[Dict[str, Any]]]:
-    trace: List[Dict[str, Any]] = []
-    current = psi
-    start = time.perf_counter_ns()
-    weights = torch.tensor([1.0 + ((sid % 7) / 29.0) for sid in range(1, 30)], dtype=psi.dtype, device=psi.device)
-    weights = weights / torch.sum(weights)
-    for step in range(steps):
-        proposals = [apply_sutra_gpu(current, sid, gains[(step + sid) % len(gains)], neighbours, complements, hw) for sid in range(1, 30)]
-        stacked = torch.stack(proposals, dim=0)
-        current = torch.sum(stacked * weights[:, None], dim=0)
-        current = current / torch.linalg.vector_norm(current)
-        if step in {0, steps // 2, steps - 1}:
-            trace.append({"step": step, "energy": float(energy(current).detach().cpu().item()), "checksum": checksum_tensor(current)})
-    torch.cuda.synchronize()
-    wall_ns = time.perf_counter_ns() - start
-    trace.append({"wall_time_ns": wall_ns})
-    return current, trace
-
-
-def build_quantum_gain_table(shots: int, count: int) -> List[float]:
+def build_quantum_gain_table(shots: int, count: int) -> list[float]:
     values = []
     for i in range(count):
         theta = (i + 1) * math.pi / (count + 1)
@@ -332,7 +271,7 @@ def build_quantum_gain_table(shots: int, count: int) -> List[float]:
     return values
 
 
-def environment_payload(device: torch.device, cudaq_target: str) -> Dict[str, Any]:
+def environment_payload(device: torch.device, cudaq_target: str) -> dict[str, Any]:
     props = torch.cuda.get_device_properties(device)
     return {
         "python": sys.version,
@@ -344,12 +283,15 @@ def environment_payload(device: torch.device, cudaq_target: str) -> Dict[str, An
         "cuda_device_total_memory": props.total_memory,
         "cudaq_version": getattr(cudaq, "__version__", "unknown"),
         "cudaq_target": cudaq_target,
-        "nvidia_smi": run_command(["nvidia-smi"]) if shutil_which("nvidia-smi") else "nvidia-smi not found",
+        "nvidia_smi": run_command(["nvidia-smi"])
+        if shutil_which("nvidia-smi")
+        else "nvidia-smi not found",
     }
 
 
 def shutil_which(name: str) -> bool:
     from shutil import which
+
     return which(name) is not None
 
 
@@ -357,41 +299,67 @@ def assert_gpu_tensor(label: str, value: torch.Tensor) -> None:
     if not value.is_cuda:
         die(f"{label} is not a CUDA tensor. CPU fallback detected and rejected.", ASSERTION_FAILURE)
     if value.dtype != torch.float64:
-        die(f"{label} dtype is {value.dtype}, expected torch.float64 for deterministic GPU field math.", ASSERTION_FAILURE)
+        die(
+            f"{label} dtype is {value.dtype}, expected torch.float64 for deterministic GPU field math.",
+            ASSERTION_FAILURE,
+        )
 
 
-def run_all(args: argparse.Namespace) -> Dict[str, Any]:
+def run_all(args: argparse.Namespace) -> dict[str, Any]:
     device = require_real_gpu()
     cudaq_target = configure_cudaq_gpu_target()
     torch.set_default_dtype(torch.float64)
+    cudaq.set_random_seed(args.seed)
     torch.manual_seed(args.seed)
     torch.cuda.manual_seed_all(args.seed)
 
     neigh = neighbour_table(device)
     comp = complement_table(device)
     hw = hamming_weights(device)
-    psi0 = exact_initial_state(device, args.seed)
+    psi0 = initial_state(device, args.seed)
     assert_gpu_tensor("psi0", psi0)
 
     gains = build_quantum_gain_table(args.shots, args.quantum_gain_count)
     if len(gains) != args.quantum_gain_count:
         die("Quantum gain table length mismatch.", ASSERTION_FAILURE)
 
-    serial, serial_trace = run_serial_schedule(psi0.clone(), gains, neigh, comp, hw, args.steps)
-    concurrent, concurrent_trace = run_concurrent_schedule(psi0.clone(), gains, neigh, comp, hw, args.steps)
-    parallel, parallel_trace = run_parallel_schedule(psi0.clone(), gains, neigh, comp, hw, args.steps)
-
-    for label, tensor in (("serial", serial), ("concurrent", concurrent), ("parallel", parallel)):
-        assert_gpu_tensor(label, tensor)
-        e = float(energy(tensor).detach().cpu().item())
-        if not math.isfinite(e):
-            die(f"{label} non-finite energy.", RUNTIME_FAILURE)
-        if abs(e - 1.0) > args.energy_tolerance:
-            die(f"{label} energy invariant failed: {e} outside tolerance {args.energy_tolerance}.", ASSERTION_FAILURE)
+    schedule = Schedule(gains, neigh, comp, hw)
+    cancel = threading.Event()
+    with futures.ThreadPoolExecutor(max_workers=1) as executor:
+        ns_future = None if args.skip_ns else executor.submit(run_faraday_ns_cloud, args, cancel)
+        try:
+            serial, serial_trace = schedule.run("serial", psi0.clone(), args.steps, ns_future)
+            concurrent, concurrent_trace = schedule.run(
+                "concurrent", psi0.clone(), args.steps, ns_future
+            )
+            parallel, parallel_trace = schedule.run("parallel", psi0.clone(), args.steps, ns_future)
+            for label, tensor in (
+                ("serial", serial),
+                ("concurrent", concurrent),
+                ("parallel", parallel),
+            ):
+                assert_gpu_tensor(label, tensor)
+                e = float(energy(tensor).detach().cpu().item())
+                if not math.isfinite(e):
+                    die(f"{label} non-finite energy.", RUNTIME_FAILURE)
+                if abs(e - 1.0) > args.energy_tolerance:
+                    die(
+                        f"{label} energy invariant failed: {e} outside tolerance {args.energy_tolerance}.",
+                        ASSERTION_FAILURE,
+                    )
+            faraday_ns = ns_future.result() if ns_future else None
+        finally:
+            cancel.set()
 
     return {
         "schema_version": SCHEMA_VERSION,
-        "mode": "HYBRID_REAL_GPU_ONLY",
+        "mode": "HYBRID_REAL_GPU_ONLY_WITH_FARADAY_NS" if faraday_ns else "HYBRID_REAL_GPU_ONLY",
+        "revision": source_revision(),
+        "execution_plan": ("CUDA/CUDA-Q tensor schedules alongside " + faraday_ns["solver_engine"])
+        if faraday_ns
+        else "CUDA/CUDA-Q GPU schedules only",
+        "coupled_to_fluid_state": False,
+        "faraday_ns": faraday_ns,
         "sutra_count": len(SUTRA_NAMES),
         "sutra_names": list(SUTRA_NAMES),
         "execution_classes": {
@@ -428,38 +396,62 @@ def run_all(args: argparse.Namespace) -> Dict[str, Any]:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Run the full 29-sutra HYBRID suite on real CUDA GPU only.")
-    parser.add_argument("--steps", type=int, default=DEFAULT_STEPS)
-    parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
-    parser.add_argument("--shots", type=int, default=4096)
+    parser = argparse.ArgumentParser(
+        description="Run the full 29-sutra HYBRID suite on real CUDA GPU only."
+    )
+    parser.add_argument("--steps", type=int, default=os.environ.get("STEPS", DEFAULT_STEPS))
+    parser.add_argument("--seed", type=int, default=os.environ.get("SEED", DEFAULT_SEED))
+    parser.add_argument("--shots", type=int, default=os.environ.get("SHOTS", "4096"))
     parser.add_argument("--quantum-gain-count", type=int, default=29)
     parser.add_argument("--energy-tolerance", type=float, default=1e-10)
-    parser.add_argument("--output", type=Path, default=Path("runs/hybrid_real_gpu_report.json"))
+    parser.add_argument("--skip-ns", action="store_true", help="run only the 29-sutra CUDA workload")
+    add_ns_options(parser)
     return parser
 
 
 def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
+    if not 0 < args.seed < 2**32:
+        parser.error("Seed must be a positive 32-bit integer")
+    if not math.isfinite(args.energy_tolerance) or args.energy_tolerance <= 0:
+        parser.error("Energy tolerance must be finite and positive")
     if args.steps <= 0:
         die("--steps must be positive.", ASSERTION_FAILURE)
     if args.shots <= 0:
         die("--shots must be positive.", ASSERTION_FAILURE)
     if args.quantum_gain_count != 29:
         die("--quantum-gain-count must remain 29 for the full sutra catalogue.", ASSERTION_FAILURE)
-
+    if not args.skip_ns:
+        ns_parameters(args)
+    args.output = args.output.expanduser().resolve()
     payload = run_all(args)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    print(json.dumps({
-        "status": "PASS_REAL_GPU_HYBRID",
-        "output": str(args.output),
-        "serial_checksum": payload["serial"]["checksum"],
-        "concurrent_checksum": payload["concurrent"]["checksum"],
-        "parallel_checksum": payload["parallel"]["checksum"],
-        "cuda_device_name": payload["environment"]["cuda_device_name"],
-        "cudaq_target": payload["environment"]["cudaq_target"],
-    }, indent=2))
+    save_json(args.output, payload)
+    print(
+        json.dumps(
+            {
+                "status": "PASS_REAL_GPU_HYBRID_WITH_FARADAY_NS"
+                if payload.get("faraday_ns")
+                else "PASS_REAL_GPU_HYBRID",
+                "output": str(args.output),
+                "serial_checksum": payload["serial"]["checksum"],
+                "concurrent_checksum": payload["concurrent"]["checksum"],
+                "parallel_checksum": payload["parallel"]["checksum"],
+                "cuda_device_name": payload["environment"]["cuda_device_name"],
+                "cudaq_target": payload["environment"]["cudaq_target"],
+                "faraday_ns_status": payload["faraday_ns"]["status"]
+                if payload.get("faraday_ns")
+                else "SKIPPED",
+                "faraday_ns_steps": payload["faraday_ns"]["metrics"].get("step_count")
+                if payload.get("faraday_ns")
+                else None,
+                "faraday_ns_report": payload["faraday_ns"].get("report_path")
+                if payload.get("faraday_ns")
+                else None,
+            },
+            indent=2,
+        )
+    )
     return 0
 
 
