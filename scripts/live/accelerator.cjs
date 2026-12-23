@@ -37,6 +37,10 @@ function packMoments(S) {
 }
 
 class Accelerator {
+  static get device() {
+    return native.device;
+  }
+
   constructor(options) {
     const S = (this.js = new LiveCell(options));
     this.t = S.t;
@@ -75,6 +79,8 @@ class Accelerator {
     copy(this.views.pcband, S._pcBand, 'pressure preconditioner');
     native.commit(packMoments(S));
     this.device = momentum.open({ ...this.views, nr, nth, nz, dth, table: transportData });
+    if (this.device !== native.device)
+      throw new Error('The viscosity and momentum CUDA devices differ.');
   }
 
   pushState() {

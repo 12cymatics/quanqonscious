@@ -1,4 +1,5 @@
 #pragma once
+#include <string>
 
 namespace viscous {
 struct Grid {
@@ -10,6 +11,7 @@ struct Grid {
   double *lapU, *lapV, *lapW;
 };
 
+std::string device();
 void open(const Grid &);
 void compute(const Grid &);
 void close();
