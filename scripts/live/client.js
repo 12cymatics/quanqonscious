@@ -1,8 +1,6 @@
 (() => {
   'use strict';
 
-  let sequence = 0;
-  const pending = new Map();
   const kinds = { Float32Array, Float64Array, Uint32Array, Int32Array, Uint8Array };
   function bytes(data) {
     const binary = atob(data);
@@ -10,9 +8,7 @@
     for (let i = 0; i < binary.length; i++) array[i] = binary.charCodeAt(i);
     return array;
   }
-  async function decode(block) {
-    const stream = new Blob([bytes(block)]).stream().pipeThrough(new DecompressionStream('gzip'));
-    const text = await new Response(stream).text();
+  function decode(text) {
     return JSON.parse(text, (_, value) => {
       if (!value || !Object.hasOwn(value, 'arrayType')) return value;
       if (!Object.hasOwn(kinds, value.arrayType))
@@ -20,29 +16,40 @@
       return new kinds[value.arrayType](bytes(value.base64).buffer);
     });
   }
-  window.addEventListener('message', (event) => {
-    if (event.source !== parent) return;
-    const { id, reply } = event.data || {};
-    const item = pending.get(id);
-    if (!item) return;
-    pending.delete(id);
-    clearTimeout(item.timer);
-    if (!reply || reply.error)
-      item.reject(new Error(reply?.error || 'No response from the Colab runtime.'));
-    else item.resolve(reply);
-  });
-  function call(request) {
-    return new Promise((resolve, reject) => {
-      const id = ++sequence;
-      const timer = setTimeout(() => {
-        pending.delete(id);
-        reject(
-          new Error('The Colab runtime stopped responding. Reconnect it and run the cell again.'),
+  const endpoint = new URL(window.location.href);
+  endpoint.pathname += 'solver';
+  async function call(request) {
+    const cancel = new AbortController();
+    const timeout = setTimeout(() => cancel.abort(), 60000);
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(request),
+        cache: 'no-store',
+        keepalive: request.cmd === 'terminate',
+        signal: cancel.signal,
+      });
+      if (!response.headers.get('content-type')?.includes('application/json'))
+        throw new Error(
+          'The Colab session returned HTTP ' +
+            response.status +
+            '. Reconnect and run the basin cell again.',
         );
-      }, 60000);
-      pending.set(id, { resolve, reject, timer });
-      parent.postMessage({ id, request }, '*');
-    });
+      const reply = decode(await response.text());
+      if (reply.error || !response.ok)
+        throw new Error(reply.error || 'Colab returned HTTP ' + response.status);
+      return reply;
+    } catch (error) {
+      if (cancel.signal.aborted || error instanceof TypeError)
+        throw new Error(
+          'The Colab GPU connection was interrupted. Reconnect and run the basin cell again. ' +
+            error.message,
+        );
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   class ColabWorker {
@@ -59,35 +66,25 @@
     }
     async exchange(data) {
       if (data.cmd === 'slice' && this.started === null) this.started = performance.now();
-      let block = '';
       let request = { ...data, session: this.session, gen: this.gen };
       while (!this.closed) {
         const reply = await call(request);
         if (this.closed) return;
-        if (reply.block) block += reply.block;
-        if (!reply.more && block) {
-          const messages = await decode(block);
-          block = '';
-          for (const message of messages) {
-            if (this.closed) return;
-            if (message.gen !== this.gen)
-              throw new Error('The GPU returned a frame from another run.');
-            if (message.scene) {
-              const stats = message.scene.provenance.accelerator;
-              this.steps += message.steps ?? 0;
-              if (
-                !stats?.device ||
-                this.steps !== stats.steps ||
-                message.scene.steps !== this.steps
-              )
-                throw new Error('The GPU counters and the received basin state differ.');
-              const interval = this.started === null ? 0 : performance.now() - this.started;
-              stats.receivedMs = this.elapsed + interval;
-              if (this.steps && stats.receivedMs > 0)
-                stats.receivedStepsPerSecond = (1000 * this.steps) / stats.receivedMs;
-            }
-            this.onmessage({ data: message });
+        for (const message of reply.messages) {
+          if (this.closed) return;
+          if (message.gen !== this.gen)
+            throw new Error('The GPU returned a frame from another run.');
+          if (message.scene) {
+            const stats = message.scene.provenance.accelerator;
+            this.steps += message.steps ?? 0;
+            if (!stats?.device || this.steps !== stats.steps || message.scene.steps !== this.steps)
+              throw new Error('The GPU counters and the received basin state differ.');
+            const interval = this.started === null ? 0 : performance.now() - this.started;
+            stats.receivedMs = this.elapsed + interval;
+            if (this.steps && stats.receivedMs > 0)
+              stats.receivedStepsPerSecond = (1000 * this.steps) / stats.receivedMs;
           }
+          this.onmessage({ data: message });
         }
         if (!reply.pending) {
           if (data.cmd === 'pause' && this.started !== null) {

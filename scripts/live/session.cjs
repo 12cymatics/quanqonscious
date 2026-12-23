@@ -1,15 +1,17 @@
 'use strict';
 
 const { fork } = require('node:child_process');
-const { createInterface } = require('node:readline');
+const { createServer } = require('node:http');
+const { randomBytes } = require('node:crypto');
+const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { gzipSync } = require('node:zlib');
 
-const blockSize = 384 * 1024;
+const path = '/basin/' + randomBytes(24).toString('hex') + '/';
 const leaseMs = 10000;
 
 function encode(messages) {
-  const data = JSON.stringify(messages, (_, value) => {
+  return JSON.stringify(messages, (_, value) => {
     if (ArrayBuffer.isView(value))
       return {
         arrayType: value.constructor.name,
@@ -19,24 +21,31 @@ function encode(messages) {
       throw new Error('Nonfinite frame data');
     return value;
   });
-  return gzipSync(data, { level: 1 }).toString('base64');
 }
 
 class Experiment {
-  constructor(id, gen) {
-    this.id = id;
-    this.gen = gen;
+  constructor() {
+    this.online = new Promise((resolve, reject) => {
+      this.call = { kind: 'online', resolve, reject };
+    });
     this.child = fork(join(__dirname, 'worker.cjs'), [], {
       serialization: 'advanced',
-      stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+      stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
     });
     this.child.on('error', (error) => this.fail(error));
-    this.child.on('exit', (code, signal) =>
-      this.fail(new Error('CUDA worker stopped (' + (signal || code) + '). Restart the basin.')),
-    );
+    let diagnostics = '';
+    this.child.stderr.setEncoding('utf8');
+    this.child.stderr.on('data', (part) => {
+      diagnostics = (diagnostics + part).slice(-8192);
+    });
+    this.child.once('close', (code, signal) => {
+      this.fail(
+        new Error(('CUDA worker stopped (' + (signal || code) + '). ' + diagnostics).trim()),
+      );
+    });
     this.child.on('message', (data) => {
       if (this.closed) return;
-      if (!data.ok || data.gen !== this.gen)
+      if (!data.ok || (data.kind !== 'online' && data.gen !== this.gen))
         return this.fail(new Error(data.error || 'Stale solver generation'));
       if (data.kind === 'progress') {
         this.messages.push(data);
@@ -54,7 +63,6 @@ class Experiment {
     this.running = false;
     this.closed = false;
     this.pending = false;
-    this.chunk = '';
   }
 
   fail(error) {
@@ -170,7 +178,7 @@ class Experiment {
     if (this.error) throw this.error;
     this.deadline = Date.now() + leaseMs;
     if (request.cmd !== 'poll') {
-      if (this.pending || this.chunk) throw new Error('The previous message is incomplete.');
+      if (this.pending) throw new Error('The previous message is incomplete.');
       this.pending = true;
       this.run(request)
         .then((result) => {
@@ -191,13 +199,9 @@ class Experiment {
       this.wake = null;
     }
     if (this.error) throw this.error;
-    if (!this.chunk && this.messages.length) {
-      this.chunk = encode(this.messages);
-      this.messages = [];
-    }
-    const block = this.chunk.slice(0, blockSize);
-    this.chunk = this.chunk.slice(blockSize);
-    return { block, more: !!this.chunk, pending: this.pending || !!this.chunk };
+    const messages = this.messages;
+    this.messages = [];
+    return { messages, pending: this.pending };
   }
 }
 
@@ -211,33 +215,100 @@ async function handle(request) {
       current.close();
       current = null;
     }
-    return { pending: false };
+    return { messages: [], pending: false };
   }
   if (cmd === 'prepare') {
-    current?.close();
-    current = new Experiment(session, gen);
+    if (current?.id || current?.error) {
+      current.close();
+      current = null;
+    }
+    const experiment = (current ??= new Experiment());
+    experiment.id = session;
+    experiment.gen = gen;
+    await experiment.online;
   }
   if (current?.id !== session || current.gen !== gen)
     throw new Error('The active basin changed. Press Restart.');
   return current.exchange(request);
 }
-async function main() {
-  const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
-  try {
-    for await (const line of lines) {
-      let reply;
-      try {
-        reply = await handle(JSON.parse(line));
-      } catch (error) {
-        reply = { error: String(error.message || error) };
-      }
-      process.stdout.write(JSON.stringify(reply) + '\n');
-    }
-  } finally {
-    current?.close();
+
+function studio() {
+  const html = readFileSync(join(__dirname, '../../faraday-cell/index.html'), 'utf8');
+  const client = readFileSync(join(__dirname, 'client.js'), 'utf8');
+  if (
+    html.split('</head>').length !== 2 ||
+    /<\/script/i.test(client) ||
+    !html.includes('FARADAY_LIVE_CLIENT.open')
+  )
+    throw new Error('The basin HTML and its CUDA client do not match.');
+  return Buffer.from(html.replace('</head>', () => '<script>' + client + '\n</script></head>'));
+}
+
+function send(req, res, status, type, data) {
+  if (res.destroyed) return;
+  const headers = {
+    'Content-Type': type + '; charset=utf-8',
+    'Cache-Control': 'private, no-store',
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+    Vary: 'Accept-Encoding',
+  };
+  if (
+    data.length > 1024 &&
+    /(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding'] || '')
+  ) {
+    data = gzipSync(data, { level: 1 });
+    headers['Content-Encoding'] = 'gzip';
   }
+  headers['Content-Length'] = Buffer.byteLength(data);
+  res.writeHead(status, headers);
+  res.end(data);
+}
+
+async function main() {
+  const html = studio();
+  current = new Experiment();
+  const { device } = await current.online;
+  if (!device) throw new Error('The worker did not report its CUDA device.');
+  const server = createServer(async (req, res) => {
+    try {
+      const route = req.url.split('?')[0];
+      if ((req.method === 'GET' || req.method === 'HEAD') && route === path)
+        return send(req, res, 200, 'text/html', html);
+      if (req.method !== 'POST' || route !== path + 'solver')
+        return send(req, res, 404, 'text/plain', 'Not found');
+      if (req.headers['content-type']?.split(';')[0] !== 'application/json')
+        return send(req, res, 415, 'text/plain', 'Expected a JSON solver command.');
+      let body = '';
+      req.setEncoding('utf8');
+      for await (const part of req) {
+        body += part;
+        if (body.length > 131072) throw new Error('Solver command exceeds 128 KiB.');
+      }
+      const reply = await handle(JSON.parse(body));
+      send(req, res, 200, 'application/json', encode(reply));
+    } catch (error) {
+      send(
+        req,
+        res,
+        400,
+        'application/json',
+        JSON.stringify({ error: String(error.message || error) }),
+      );
+    }
+  });
+  process.stdin.once('end', () => {
+    current?.close();
+    server.close();
+    server.closeAllConnections();
+  });
+  process.stdin.resume();
+  server.listen(0, '127.0.0.1', () => {
+    process.stdout.write(JSON.stringify({ port: server.address().port, path, device }) + '\n');
+  });
 }
 main().catch((error) => {
+  current?.close();
   console.error(error);
   process.exitCode = 1;
 });

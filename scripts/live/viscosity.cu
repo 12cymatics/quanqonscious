@@ -595,6 +595,16 @@ struct Session {
 std::unique_ptr<Session> session;
 }
 
+std::string device() {
+  int id;
+  cudaDeviceProp properties;
+  cudaFuncAttributes attributes;
+  check(cudaGetDevice(&id));
+  check(cudaGetDeviceProperties(&properties, id));
+  check(cudaFuncGetAttributes(&attributes, divergence));
+  return properties.name;
+}
+
 void open(const Grid &g) {
   require(!session, "CUDA viscosity is already active");
   auto next = std::make_unique<Session>();

@@ -295,6 +295,15 @@ template <Action op> napi_value call(napi_env env, napi_callback_info info) {
   }
 }
 napi_value init(napi_env env, napi_value exports) {
+  try {
+    const auto name = viscous::device();
+    napi_value device;
+    valid(napi_create_string_utf8(env, name.c_str(), name.size(), &device));
+    set(env, exports, "device", device);
+  } catch (const std::exception &error) {
+    napi_throw_error(env, nullptr, error.what());
+    return nullptr;
+  }
   napi_property_descriptor methods[] = {
       {"open", nullptr, call<Action::Open>, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"commit", nullptr, call<Action::Commit>, nullptr, nullptr, nullptr, napi_default, nullptr},

@@ -36,3 +36,6 @@ process.once('disconnect', () => {
   self.release?.();
   process.exit(0);
 });
+if (typeof self.onmessage !== 'function')
+  throw new Error('The basin worker did not install its message handler.');
+process.send({ ok: true, kind: 'online', device: self.FARADAY_LIVE.device });
