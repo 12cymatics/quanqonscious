@@ -33,17 +33,17 @@ examples, is in `docs/TRUE_SUTRA_REGISTER.md`.
 | 5 | Śūnyaṃ Sāmyasamuccaye | When the Samuccaya is the same, it is zero | `shunyam`: equal products of independent terms | `s5_common_factor`, `s5_independent_terms`, `s5_equal_numerators`, `s5_fraction_equation_roots`, `s5_reciprocal_sums`, `s5_cubic_binomials` |
 | 6 | (Ānurūpye) Śūnyamanyat | If one is in ratio, the other is zero | `anurupye`: proportional right-hand side | `s6_solve`, `s6_solve_system` |
 | 7 | Saṅkalana-Vyavakalanābhyām | By addition and by subtraction | `sankalana`: interchanged coefficients | `s7_solve` |
-| 8 | Pūraṇāpūraṇābhyām | By completion or non-completion | `purana`: completing the square | `s8_complete_square`, `s8_complete_cube`, `s8_solve_cubic` |
+| 8 | Pūraṇāpūraṇābhyām | By completion or non-completion | `purana`: completing the square | `s8_complete_square`, `s8_complete_cube`, `s8_complete_fourth`, `s8_solve_cubic`, `s8_solve_biquadratic` |
 | 9 | Calana-Kalanābhyām | By sequential motion (differential) | `calana`: polynomial derivative | `s9_differential` |
 | 10 | Yāvadūnam | Whatever the extent of its deficiency | `yavadunam`: square near a base | `s10_square`, `s10_cube` |
 | 11 | Vyaṣṭisamaṣṭiḥ | Part and whole | `vyashti`: biquadratic by the average binomial | `s11_sum_of_fourth_powers` |
 | 12 | Śeṣāṇyaṅkena Caramena | The remainders by the last digit | `sesanyankena`: digits of 1/D | `s12_recurring_decimal` |
-| 13 | Sopāntyadvayamantyam | The ultimate and twice the penultimate | `sopantya`: 2P + L = 0 | `s13_solve`, `s13_solve_binomials` |
+| 13 | Sopāntyadvayamantyam | The ultimate and twice the penultimate | `sopantya`: 2P + L = 0 | `s13_solve`, `s13_solve_binomials`, `s13_roots` |
 | 14 | Ekanyūnena Pūrveṇa | By one less than the previous one | `ekanyunena`: multiplication by nines | `s14_multiply_by_nines` |
-| 15 | Guṇitasamuccayaḥ | The product of the sum is the sum of the product | `gunitasamuccaya`: coefficient sums | `s15_product_of_sums`, `s15_check` |
+| 15 | Guṇitasamuccayaḥ | The product of the sum is the sum of the product | `gunitasamuccaya`: coefficient sums | `s15_product_of_sums`, `s15_check`, `s15_missing_coefficient` |
 | 16 | Guṇakasamuccayaḥ | The factors of the sum is the sum of the factors | `gunakasamuccaya`: derivative of a product of factors | `s16_differentials` |
 | 17 | Ānurūpyeṇa | Proportionately | `anurupyena`: working base | `us1_multiply`, `us1_split_middle` |
-| 18 | Śiṣyate Śeṣasaṃjñaḥ | The remainder remains constant | `shishyate`: successive division, constant remainder | `us2_constant_remainder` |
+| 18 | Śiṣyate Śeṣasaṃjñaḥ | The remainder remains constant | `shishyate`: successive division, constant remainder | `us2_constant_remainder`, `us2_reduced_divisor` |
 | 19 | Ādyamādyenāntyamantyena | The first by the first and the last by the last | `adyam`: second factor of a quadratic | `us3_factor_quadratic` |
 | 20 | Kevalaiḥ Saptakaṃ Guṇyāt | For seven the multiplicand is 143 | `kevalaih`: repetend of n/7 | `us4_sevenths` |
 | 21 | Veṣṭanam | By osculation | `vestanam`: divisibility by osculation | `us5_positive_osculator`, `us5_negative_osculator`, `us5_divisible` |
@@ -53,7 +53,7 @@ examples, is in `docs/TRUE_SUTRA_REGISTER.md`.
 | 25 | Antyayoreva | Only the last terms | `antyayoreva`: ratio equations | `us9_last_terms`, `us9_series_sum` |
 | 26 | Samuccayaguṇitaḥ | The sum of the products | `samuccayagunitah`: coefficient sum of a product | `us10_sum_of_product` |
 | 27 | Lopanasthāpanābhyām | By alternate elimination and retention | `lopana`: homogeneous quadratic factors | `us11_factor_homogeneous` |
-| 28 | Vilokanam | By mere observation | `vilokanam`: reciprocal pairs | `us12_reciprocal` |
+| 28 | Vilokanam | By mere observation | `vilokanam`: reciprocal pairs | `us12_reciprocal`, `us12_linear_and_product` |
 | 29 | Guṇitasamuccayaḥ Samuccayaguṇitaḥ | The product of the sum is the sum of the products | `gunitasamuccaya_samuccayagunitah`: both sides of the identity | `us13_verify` |
 
 ## Earlier versions of this document

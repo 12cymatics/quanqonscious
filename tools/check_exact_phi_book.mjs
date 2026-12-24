@@ -101,6 +101,37 @@ console.log('\nthe 29 methods of the book, against vedic_book.py');
      "the kernel's example operands are the book's worked examples the reference carries");
 }
 
+console.log('\nthe worked examples the book prints');
+{
+  const read = v => Array.isArray(v) ? v.map(read) : Q.parse(v);
+  const same = (a, b) => a.length === b.length && a.every((x, i) => Q.eq(x, b[i]));
+  const inRatio = (u, v) => v.some(x => x.n !== 0n) && u.every((x, i) => v.every((y, j) => Q.eq(Q.mul(x, y), Q.mul(u[j], v[i]))));
+  const line = (c0, c1, x) => Q.add(c0, Q.mul(c1, x));
+  const asPrinted = (e, t) => {
+    if (e.terms) return same(t, read(e.terms));
+    if (e.begins) return same(t.slice(0, e.begins.length), read(e.begins));
+    if (e.root) return t[3].n !== 0n && line(t[2], t[3], read(e.root)).n === 0n;
+    if (e.factors) {
+      const [left, right] = read(e.factors);
+      return [[left, right], [right, left]].some(([p, q]) => inRatio(t.slice(0, 3), p) && inRatio(t.slice(3), q));
+    }
+    return read(e.roots).every((x, i) => {
+      const low = line(t[5], t[6], x);
+      return low.n !== 0n && Q.eq(line(t[3], t[4], x), Q.mul(t[1 + i], low));
+    });
+  };
+  const examples = JSON.parse(readFileSync(join(ROOT, 'docs', 'book_worked_examples.json'), 'utf8'));
+  const wrong = [];
+  for (const e of examples) {
+    let terms;
+    try { terms = BOOK.terms(e.sutra, Object.fromEntries(Object.entries(e.operands).map(([k, v]) => [k, read(v)]))); }
+    catch (err) { wrong.push(`S${e.sutra} p. ${e.pages} ${e.printed}: ${err.message}`); continue; }
+    if (!asPrinted(e, terms)) wrong.push(`S${e.sutra} p. ${e.pages} ${e.printed}: ${terms.map(S).join(' ')}`);
+  }
+  ok(wrong.length === 0 && new Set(examples.map(e => e.sutra)).size === 29,
+     `${examples.length} worked examples over all 29 come out as the book prints them`, wrong.slice(0, 5).join('; '));
+}
+
 console.log('\nthe book methods on the vertex field');
 {
   const edges = new Set(BOOK.MATCHINGS.flat().map(([u, v]) => u * 16 + v));

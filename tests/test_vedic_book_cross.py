@@ -1,6 +1,7 @@
 import os
 import sys
 from fractions import Fraction as F
+from itertools import product
 
 import pytest
 import sympy as sp
@@ -73,9 +74,34 @@ def test_s12_remainder_digits_agree(d):
 
 @pytest.mark.parametrize("first,step", [((2, 1), (1, 0)), ((3, 1), (1, 0)), ((1, 2), (1, 1)), ((5, -3), (2, 4))])
 def test_s13_roots_agree(first, step):
-    theirs = b.sopantya(list(first), list(step)).value
+    theirs = {q(r) for r in b.sopantya(list(first), list(step)).value}
     mine = T.s13_solve((first[1], first[0]), (step[1], step[0]))
-    assert mine in {q(r) for r in theirs}
+    assert mine in theirs and set(T.s13_roots((first[1], first[0]), (step[1], step[0]))) == theirs
+
+
+def test_s13_us9_refuse_where_the_book_methods_find_no_root():
+    for first, step in product(product(range(-3, 4), range(-2, 3)), product(range(-3, 4), range(-2, 3))):
+        try:
+            theirs = b.sopantya(list(first), list(step)).value
+        except ValueError:
+            theirs = None
+        try:
+            mine = set(T.s13_roots((first[1], first[0]), (step[1], step[0])))
+        except ValueError:
+            assert theirs is None or theirs is sp.S.EmptySet or not isinstance(theirs, sp.FiniteSet)
+        else:
+            assert mine == {q(r) for r in theirs}
+    for c, e in product(range(-2, 3), repeat=2):
+        for d in ((1, 3), (1, -2), (2, 1)):
+            numerator = tuple(T.s3_polynomial_multiply((1, 0), (1, 1))[:2]) + (c,)
+            denominator = tuple(T.s3_polynomial_multiply((1, 0), d)[:2]) + (e,)
+            theirs = b.antyayoreva([1, 1], [d[1], d[0]], [0, 1], c, e).value
+            try:
+                mine = T.us9_last_terms(numerator, denominator, (1, 1), d)
+            except ValueError:
+                assert not isinstance(theirs, sp.FiniteSet)
+            else:
+                assert {q(r) for r in theirs} == {mine}
 
 
 @pytest.mark.parametrize("n,k", [(123, 3), (7, 2), (37, 1), (20, 1), (777, 3), (123456789, 4)])
