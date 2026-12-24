@@ -8,7 +8,7 @@ setup(
     description="GRVQ-TTGCR hybrid quantum-classical framework with Vedic sutra integration",
     author="Your Name",
     author_email="your.email@example.com",
-    license="Proprietary",  # Assuming proprietary, adjust if open-source
+    license="Proprietary",
     packages=find_packages(),
     install_requires=[
         "numpy>=2.3.2",

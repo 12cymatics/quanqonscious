@@ -1,12 +1,16 @@
 name: Faraday physics execution
 on:
   push:
+    branches: ['codex/create-github-repository-for-pcfe-v3.0']
     paths: ['dns/**', 'faraday/**', 'faraday-cell/**', 'faraday-cell.zip', 'boundary/**', 'fsi/**', 'scripts/**', 'notebooks/faraday_ns_cloud_gpu.ipynb', 'notebooks/faraday_ns_batch_gpu.ipynb', 'cymatic.html', 'vedic_book.py', 'package.json', 'package-lock.json', '.github/workflows/faraday-physics.yml']
   pull_request:
     paths: ['dns/**', 'faraday/**', 'faraday-cell/**', 'faraday-cell.zip', 'boundary/**', 'fsi/**', 'scripts/**', 'notebooks/faraday_ns_cloud_gpu.ipynb', 'notebooks/faraday_ns_batch_gpu.ipynb', 'cymatic.html', 'vedic_book.py', 'package.json', 'package-lock.json', '.github/workflows/faraday-physics.yml']
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   calculations:
     name: Calculations in ${{ matrix.tree }}

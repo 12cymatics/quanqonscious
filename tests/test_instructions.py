@@ -41,8 +41,23 @@ INSTRUCTION_FILE = re.compile(
 
 LONGEST = 120
 
-SOLD = ("cymatic.html", "vedic_v18.51.1_exact_phi.html", "faraday/", "faraday-cell/", "dns/", "product/")
-OPEN_SOURCE = re.compile(r"SPDX-License-Identifier|Licensed under|(MIT|ISC|BSD|Apache) Licen[cs]e", re.IGNORECASE)
+OPEN_SOURCE = (r"SPDX-License-Identifier|Licen[cs]ed under|OSI Approved|(MIT|ISC|BSD|Apache) Licen[cs]e"
+               r"|licen[cs]e[^A-Za-z]{1,8}(text[^A-Za-z]{1,8})?(MIT|ISC|BSD|Apache|GPL|LGPL|AGPL|MPL|CC0|Unlicense)")
+
+OTHER_PEOPLES = {
+    "H2_GRVQ_Dashboard.html": "holds the Plotly library",
+    "Untitled1.ipynb": "holds the EasyCam library of Thomas Diewald",
+    "Untitled15.ipynb": "holds error messages that quote NVIDIA's cuQuantum",
+    "colab2.txt": "holds source code of the JAX authors",
+    "tools/verified-agent-gate-v3/licenses/Lean-LICENSE.txt": "is the licence of Lean",
+    "tools/verified-agent-gate-v3/licenses/Lean-LICENSES.txt": "is the licence of what Lean uses",
+    "vedic_trainer/vedic/eval/data/scan/LICENSE": "is the licence of the SCAN task files",
+    "vedic_trainer/README.md": "names the licence of the SCAN task files",
+    "vedic_trainer/PREREGISTRATION_SCAN_LENGTH.md": "names the licence of the SCAN task files",
+    "vedic_trainer/vedic/eval/scan_data.py": "names the licence of the SCAN task files",
+    "vedic_trainer/vedic/eval/tests/test_scan_data.py": "names the licence of the SCAN task files",
+    "tests/test_instructions.py": "holds the pattern this check looks for",
+}
 
 
 def tracked() -> list[str]:
@@ -93,15 +108,22 @@ def test_aider_reads_agents_md():
     assert (REPO / ".aider.conf.yml").read_text(encoding="utf-8") == "read:\n  - AGENTS.md\n"
 
 
-def test_no_open_source_licence_covers_what_is_sold():
+def test_nothing_of_daniels_is_open_source():
+    found = subprocess.run(["git", "-C", str(REPO), "grep", "--untracked", "-lIiE", OPEN_SOURCE, "--", ".", ":!package-lock.json"],
+                           capture_output=True, text=True).stdout.splitlines()
+    marked = sorted(set(found) - set(OTHER_PEOPLES))
+    assert not marked, f"an open-source licence is stated in {marked}"
+    gone = sorted(set(OTHER_PEOPLES) - set(found))
+    assert not gone, f"these no longer hold anyone else's licence: {gone}"
+    licences = [p for p in tracked() if re.search(r"(^|/)(licen[cs]e|copying)[^/]*$", p, re.IGNORECASE)]
+    assert sorted(set(licences) - set(OTHER_PEOPLES)) == ["LICENSE.txt", "product/LICENSE.txt"], licences
+
+
+def test_the_package_file_points_at_daniels_licence():
     package = json.loads((REPO / "package.json").read_text(encoding="utf-8"))
     lock = json.loads((REPO / "package-lock.json").read_text(encoding="utf-8"))["packages"][""]
     assert package["license"] == lock["license"] == "SEE LICENSE IN LICENSE.txt"
     assert package["private"] is True
-    sold = [p for p in tracked() if p.startswith(SOLD)]
-    assert len(sold) > len(SOLD), f"only {sold} found"
-    marked = [p for p in sold if OPEN_SOURCE.search((REPO / p).read_bytes().decode("utf-8", "replace"))]
-    assert not marked, f"an open-source licence is stated in {marked}"
 
 
 def test_no_workflow_is_empty():

@@ -12,7 +12,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 Geor
 main { max-width: 860px; margin: 0 auto; padding: 48px 16px 64px; }
 h1 { font-size: 2rem; margin: 0 0 6px; letter-spacing: 0.01em; }
 p.lead { color: var(--soft); margin: 0 0 32px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
 a.card { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 22px; color: inherit; text-decoration: none; }
 a.card:hover, a.card:focus { border-color: var(--accent); outline: none; }
 a.card h2 { margin: 0 0 8px; font-size: 1.25rem; color: var(--accent); }
@@ -25,15 +25,19 @@ footer { margin-top: 40px; color: var(--soft); font-size: 0.85rem; border-top: 1
 <body>
 <main>
 <h1>QuanQonscious Simulation Suite</h1>
-<p class="lead">Version 1.0.3. Two simulators that run in your browser, offline, with nothing to install.</p>
+<p class="lead">Version 1.1.0. Three simulators that run in your browser, offline, with nothing to install.</p>
 <div class="grid">
+<a class="card" href="faraday-cell.html">
+<h2>Faraday Cell</h2>
+<p>Standing waves on a liquid in a square cup whose floor bends as it is shaken, or in a round dish. A resonance finder shows the patterns the cup can make as a gallery, and one click takes you to each. Solved live with the full Navier&ndash;Stokes equations.</p>
+</a>
 <a class="card" href="vedic-sutra-simulator.html">
 <h2>Vedic Sutra Simulator</h2>
 <p>The 29 methods of Tirthaji's Vedic Mathematics acting on a 16-point tesseract field, calculated in exact arithmetic and drawn as currents and flux on a torus.</p>
 </a>
-<a class="card" href="faraday-cell.html">
-<h2>Faraday Cell</h2>
-<p>Waves on a liquid in a shaken stone basin, from a three-dimensional nonlinear Navier&ndash;Stokes solver. You set the basin, the liquid and the drive in physical units.</p>
+<a class="card" href="stone-basin-studio.html">
+<h2>Stone Basin Studio</h2>
+<p>Waves on a liquid in a shaken basin of stone, from a second three-dimensional nonlinear Navier&ndash;Stokes solver. You set the basin, the liquid and the drive in physical units.</p>
 </a>
 </div>
 <ul class="more">

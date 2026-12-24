@@ -539,7 +539,7 @@ estimates = optimizer.estimate_performance(config)
 
 ## License
 
-PCFE v3.0 is released under the MIT License. See LICENSE file for details.
+PCFE v3.0 is not open source. See `LICENSE.txt` in the root of the repository.
 
 ---
 
