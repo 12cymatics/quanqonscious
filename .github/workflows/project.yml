@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
-      - name: Install pytest
-        run: python3 -m pip install pytest==9.1.1
+      - name: Install pytest and sympy
+        run: python3 -m pip install pytest==9.1.1 sympy==1.14.0
       - name: Check
         run: node tools/check-all.mjs
