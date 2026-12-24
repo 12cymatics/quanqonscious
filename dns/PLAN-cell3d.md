@@ -901,9 +901,8 @@ not notice, because of what the probe positions were:
 Each of the eight bilinear products is multiplied by zero somewhere on that set, so a wrong one
 is invisible. The probe now sweeps azimuthal offsets 0, 0.19, 0.5 and 0.73 of a cell and radial
 positions strictly between nodes -- 910 points, deliberately not 0, 1/2 or 1 -- and the same
-injection reads 1.31e-4. This is the same lesson as the axisymmetric probe in S6f and the
-one-sided input range in `CLAUDE.md`: **a probe that lands on the symmetry points of the thing
-it is testing tests nothing.**
+injection reads 1.31e-4. This is the same lesson as the axisymmetric probe in S6f: **a
+probe that lands on the symmetry points of the thing it is testing tests nothing.**
 
 ### What was NOT done, and why
 
@@ -2026,7 +2025,7 @@ limit.
 
 ## Rules this build keeps
 
-Inherited from `CLAUDE.md` and from what has already gone wrong here:
+From what has already gone wrong here:
 
 - No upwinding in the advection. It would add numerical dissipation, which is
   indistinguishable from viscosity in the answer and would fake the damping that

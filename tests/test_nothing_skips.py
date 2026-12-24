@@ -136,8 +136,7 @@ def test_no_tracked_test_skips_or_xfails_itself():
           "reports as green whether the code is broken or fixed. Install what "
           "the test needs, or — if it is probing the environment rather than "
           "testing this code — make it a script that exits non-zero, as "
-          "pcfe-v3/tests/check_cudaq_environment.py does. See "
-          "'Tests are not to be bypassed' in CLAUDE.md.")
+          "pcfe-v3/tests/check_cudaq_environment.py does. See AGENTS.md.")
 
 
 if __name__ == "__main__":

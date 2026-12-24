@@ -7,7 +7,7 @@ const gridPresets={original:[12,24,8,2.2,2.2],medium:[24,48,12,2.2,2.2],fine:[32
 const gridIds=['basin-nr','basin-nth','basin-nz','basin-r-stretch','basin-z-stretch'];
 const fields=[['expDiameter','diameterMm'],['expDepth','depthMm'],['expRho','rho'],['expMu','mu'],['expSigma','sigma'],['expGravity','gravity'],['expAccel','acceleration'],['expSeedM','seedMode'],['expSeedFraction','seedFraction']];
 let timer=null,pending=false,runningIntent=initialAutostart||CELL3D.clocks().live,view='top',lastPhysicalKey='',inputError='',manualSurface=false,manualViscosity=false,lastTime=0,disposed=false;
-function number(id,min=0,max=Infinity,integer=false){const element=byId(id);const value=Number(element.value);if(!element.value.trim()||!Number.isFinite(value)||value<min||value>max||integer&&!Number.isSafeInteger(value))throw new RangeError(element.closest('.control')?.querySelector('label')?.textContent.trim()+' requires '+(integer?'an integer':'a number')+' between '+min+' and '+(Number.isFinite(max)?max:'the finite input limit')+'.');return value}
+function number(id,min=0,max=Infinity,integer=false){const element=byId(id);const value=Number(element.value);if(!element.value.trim()||!Number.isFinite(value)||value<min||value>max||integer&&!Number.isSafeInteger(value)){const label=element.closest('.control').querySelector('label');throw new RangeError((label.querySelector('span')||label).textContent.trim()+' requires '+(integer?'an integer':'a number')+' between '+min+' and '+(Number.isFinite(max)?max:'the finite input limit')+'.')}return value}
 function waterProperties(t,s,preset){
 const densityPure=999.842594+.06793952*t-.009095290*t*t+.0001001685*t**3-.000001120083*t**4+.000000006536332*t**5;
 const a=.824493-.0040899*t+.000076438*t*t-.00000082467*t**3+.0000000053875*t**4;
@@ -63,7 +63,7 @@ for(let i=1;i<=nr;i++){const next=i===nr?R:rStretch===0?R*i/nr:R*Math.tanh(rStre
 const radialMin=lambda/maxWidth,radialMax=lambda/minWidth,angular=lambda/(R*2*Math.PI/grid.nth);
 setText('basin-grid-status',grid.nr+' × '+grid.nth+' × '+grid.nz+' = '+(grid.nr*grid.nth*grid.nz).toLocaleString()+' numerical cells · '+(c.grid.mode==='auto'?'automatic selection':'entered explicitly'));
 const inadequate=radialMin<2||angular<2;
-setText('basin-resolution-warning',(inadequate?'Under-resolved at the drive wavelength. ':'Drive-wavelength sampling: ')+format(lambda*1000,5)+' mm wavelength; '+format(radialMin,4)+'–'+format(radialMax,4)+' radial cells and '+format(angular,4)+' outer angular cells per wavelength.'+(inadequate?' Select Automatic physical grid to request resolution.':' Sampling alone does not establish convergence.'));
+setText('basin-resolution-warning',(inadequate?'Under-resolved at the drive wavelength. ':'Drive-wavelength sampling: ')+format(lambda*1000,5)+' mm wavelength; '+format(radialMin,4)+'–'+format(radialMax,4)+' radial cells and '+format(angular,4)+' outer angular cells per wavelength.'+(inadequate?c.grid.mode==='auto'?' Automatic sizing covers the seeded angular order, not every angular wave.':' Select Automatic physical grid to request resolution.':' Sampling alone does not establish convergence.'));
 byId('basin-resolution-warning').dataset.underresolved=String(inadequate);
 }
 function synchronizeLegacy(c){freq=c.frequencyHz;generalInput={...c.experiment};cell3dGrid={...c.grid};cell3dEngine=c.engine;cell3dThreads=c.threads;rim='pinned';experimentMode='general';useSolver=true;workspace='ns';byId('fnum').value=String(freq);byId('f').value=String(freq);for(const[id,key]of fields)byId(id).value=String(generalInput[key]);}

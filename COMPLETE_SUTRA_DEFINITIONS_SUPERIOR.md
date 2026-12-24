@@ -9,7 +9,7 @@
 6. `utilitysutraws3.py` - Performance Tracking Utilities
 7. `visualperformancesutraws2.py` - Performance Visualization
 
-**No line counts, by the same policy `CLAUDE.md` adopted for the same reason.**
+**No line counts are given.**
 The figures here were 673 / 634 / 736 / 454 / 525 / 49 / 78 totalling "3,149",
 and by the time anyone checked, `mstvq.py` had moved to 551 and the total to
 3,178 — a number that goes stale on the next edit and that nothing recomputes.

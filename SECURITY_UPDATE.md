@@ -169,7 +169,7 @@ All other updates are backwards compatible with the existing codebase.
 
 For questions about this security update, please refer to:
 - Repository issues: https://github.com/12cymatics/quanqonscious/issues
-- Security policy: See CLAUDE.md for development guidelines
+- Development guidelines: `AGENTS.md`
 
 ---
 

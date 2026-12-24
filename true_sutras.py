@@ -74,6 +74,95 @@ def _proportional(u, v):
     return Fraction(u[0]) * Fraction(v[1]) == Fraction(u[1]) * Fraction(v[0])
 
 
+def _binomial(values):
+    x_coefficient, constant = values
+    return Fraction(x_coefficient), Fraction(constant)
+
+
+def _value(poly, x):
+    total = Fraction(0)
+    for c in poly:
+        total = total * x + Fraction(c)
+    return total
+
+
+def _standing(x, *denominators):
+    if any(_value(d, x) == 0 for d in denominators):
+        raise ValueError(f"x = {x} makes a denominator zero, so it is not a root")
+    return x
+
+
+def _standing_roots(samuccayas, denominators):
+    roots = []
+    for samuccaya in samuccayas:
+        if samuccaya[0] != 0:
+            x = _linear_root(*samuccaya)
+            if x not in roots and all(_value(d, x) != 0 for d in denominators):
+                roots.append(x)
+    if not roots:
+        raise ValueError("no x satisfies the equation with every denominator non-zero")
+    return tuple(roots)
+
+
+def _trimmed(poly):
+    poly = [Fraction(c) for c in poly]
+    while len(poly) > 1 and poly[0] == 0:
+        poly.pop(0)
+    return tuple(poly)
+
+
+def _integer_roots(poly):
+    chain = [poly, tuple(c * (len(poly) - 1 - i) for i, c in enumerate(poly[:-1]))]
+    while True:
+        rest = _trimmed(_poly_divmod(chain[-2], chain[-1])[1])
+        if rest == (0,):
+            break
+        chain.append(tuple(-c for c in rest))
+    common = chain[-1]
+    chain = [_poly_divmod(p, common)[0] for p in chain]
+
+    def variations(x):
+        signs = [v > 0 for v in (_value(p, x) for p in chain) if v != 0]
+        return sum(a != b for a, b in zip(signs, signs[1:]))
+
+    bound = 1 + max(abs(int(c)) for c in poly)
+    found = []
+    spans = [(-bound, bound, variations(-bound), variations(bound))]
+    while spans:
+        low, high, at_low, at_high = spans.pop()
+        if at_low == at_high:
+            continue
+        if high - low == 1:
+            if _value(poly, high) == 0:
+                found.append(high)
+            continue
+        middle = (low + high) // 2
+        at_middle = variations(middle)
+        spans += [(low, middle, at_low, at_middle), (middle, high, at_middle, at_high)]
+    return found
+
+
+def _all_rational_roots(poly):
+    poly = _trimmed(poly)
+    scale = 1
+    for c in poly:
+        scale = scale * c.denominator // gcd(scale, c.denominator)
+    lead = int(poly[0] * scale)
+    monic = (Fraction(1),) + tuple(c * scale * lead ** i for i, c in enumerate(poly[1:]))
+    roots = []
+    for z in _integer_roots(monic):
+        root = Fraction(z, lead)
+        while len(poly) > 1:
+            quotient, remainder = _poly_divmod(poly, (1, -root))
+            if remainder[-1] != 0:
+                break
+            poly = quotient
+        roots.append(root)
+    if len(poly) > 1:
+        raise ValueError(f"the factor with coefficients {', '.join(map(str, poly))} has no rational root")
+    return tuple(sorted(roots))
+
+
 def s1_ekadhika_of(denominator):
     _require_int(denominator)
     if denominator <= 0 or denominator % 10 != 9:
@@ -293,7 +382,7 @@ def s4_cyclic_fraction_root(n1, n2, n3, a, b, c):
     total = n1 + n2 + n3
     if total == 0:
         raise ValueError("the numerators sum to zero, so the equation has no unique root")
-    return -(n1 * c + n2 * a + n3 * b) / total
+    return _standing(-(n1 * c + n2 * a + n3 * b) / total, (1, a), (1, b), (1, c))
 
 
 def s5_common_factor(a, b, k):
@@ -313,24 +402,22 @@ def s5_independent_terms(a, b, c, d):
 def s5_equal_numerators(a, b, c, d):
     if Fraction(a) + Fraction(c) == 0:
         raise ValueError("the sum of the denominators has no x term")
-    return -(Fraction(b) + Fraction(d)) / (Fraction(a) + Fraction(c))
+    return _standing(-(Fraction(b) + Fraction(d)) / (Fraction(a) + Fraction(c)), (a, b), (c, d))
 
 
 def s5_fraction_equation_roots(n1, d1, n2, d2):
-    total_n = (Fraction(n1[0]) + Fraction(n2[0]), Fraction(n1[1]) + Fraction(n2[1]))
-    total_d = (Fraction(d1[0]) + Fraction(d2[0]), Fraction(d1[1]) + Fraction(d2[1]))
-    if total_n == (0, 0) or not _proportional(total_n, total_d):
+    n1, d1, n2, d2 = map(_binomial, (n1, d1, n2, d2))
+    if (0, 0) in (d1, d2):
+        raise ValueError("a denominator is zero throughout")
+    total_n = (n1[0] + n2[0], n1[1] + n2[1])
+    total_d = (d1[0] + d2[0], d1[1] + d2[1])
+    if (0, 0) in (total_n, total_d) or not _proportional(total_n, total_d):
         raise ValueError("N1 + N2 and D1 + D2 are not the same samuccaya")
-    roots = [_linear_root(*total_n)]
-    x2_left = Fraction(n1[0]) * Fraction(d2[0])
-    x2_right = Fraction(n2[0]) * Fraction(d1[0])
-    if x2_left != x2_right:
-        diff1 = (Fraction(n1[0]) - Fraction(d1[0]), Fraction(n1[1]) - Fraction(d1[1]))
-        diff2 = (Fraction(n2[0]) - Fraction(d2[0]), Fraction(n2[1]) - Fraction(d2[1]))
-        if diff1 == (0, 0) or not _proportional(diff1, diff2):
-            raise ValueError("the quadratic case needs N1 - D1 and N2 - D2 to be the same samuccaya")
-        roots.append(_linear_root(*diff1))
-    return tuple(roots)
+    ratio = total_d[0] / total_n[0] if total_n[0] != 0 else total_d[1] / total_n[1]
+    difference = (ratio * n1[0] - d1[0], ratio * n1[1] - d1[1])
+    if difference == (0, 0):
+        raise ValueError("both sides are the same fraction, so the equation is an identity")
+    return _standing_roots((total_n, difference), (d1, d2))
 
 
 def s5_reciprocal_sums(lhs, rhs):
@@ -338,10 +425,12 @@ def s5_reciprocal_sums(lhs, rhs):
     if len(lhs) != 2 or len(rhs) != 2:
         raise ValueError("this meaning takes two fractions on each side")
     lcm = 1
-    for _, p, _ in fractions:
+    for n, p, _ in fractions:
         p = Fraction(p)
         if p == 0 or p.denominator != 1:
             raise ValueError("denominators must be linear with integer x-coefficients")
+        if Fraction(n) == 0:
+            raise ValueError("the numerators must be non-zero")
         lcm = lcm * abs(int(p)) // gcd(lcm, abs(int(p)))
     scaled = [(Fraction(n) * lcm / Fraction(p), Fraction(lcm), Fraction(q) * lcm / Fraction(p))
               for n, p, q in fractions]
@@ -351,7 +440,9 @@ def s5_reciprocal_sums(lhs, rhs):
     right = (scaled[2][1] + scaled[3][1], scaled[2][2] + scaled[3][2])
     if left != right:
         raise ValueError(f"D1 + D2 = {left} differs from D3 + D4 = {right}")
-    return _linear_root(*left)
+    if sorted(scaled[:2]) == sorted(scaled[2:]):
+        raise ValueError("both sides are the same sum, so the equation is an identity")
+    return _standing(_linear_root(*left), *(s[1:] for s in scaled))
 
 
 def s5_cubic_binomials(p, q):
@@ -383,10 +474,10 @@ def s6_solve(a, b, p, c, d, q):
     a, b, p, c, d, q = map(Fraction, (a, b, p, c, d, q))
     if a * d == b * c:
         raise ValueError("the equations are dependent, so the ratio rule has no unique answer")
-    if b != 0 and d != 0 and b * q == d * p:
-        return Fraction(0), p / b
-    if a != 0 and c != 0 and a * q == c * p:
-        return p / a, Fraction(0)
+    if b * q == d * p:
+        return Fraction(0), p / b if b != 0 else q / d
+    if a * q == c * p:
+        return p / a if a != 0 else q / c, Fraction(0)
     raise ValueError("no unknown's coefficients are in the ratio of the independent terms")
 
 
@@ -449,18 +540,23 @@ def s8_complete_cube(p, q, r):
     return shift, big_p, big_q
 
 
+def s8_complete_fourth(p, q, r, s):
+    p, q, r, s = map(Fraction, (p, q, r, s))
+    shift = p / 4
+    big_p = q - 3 * p * p / 8
+    big_q = r - p * q / 2 + p ** 3 / 8
+    big_r = s - p * r / 4 + p * p * q / 16 - 3 * p ** 4 / 256
+    return shift, big_p, big_q, big_r
+
+
 def s8_solve_cubic(p, q, r):
     shift, big_p, big_q = s8_complete_cube(p, q, r)
-    if big_q != 0:
-        raise ValueError(f"completing the cube leaves y^3 + ({big_p})y + ({big_q}) = 0 with a non-zero constant; "
-                         "completion alone does not resolve it")
-    roots = [Fraction(0)]
-    root = _rational_sqrt(-big_p)
-    if root is None:
-        raise ValueError(f"y^2 = {-big_p} has no rational root")
-    if root != 0:
-        roots += [root, -root]
-    return tuple(sorted({y - shift for y in roots}))
+    return tuple(y - shift for y in _all_rational_roots((1, 0, big_p, big_q)))
+
+
+def s8_solve_biquadratic(p, q, r, s):
+    shift, big_p, big_q, big_r = s8_complete_fourth(p, q, r, s)
+    return tuple(y - shift for y in _all_rational_roots((1, 0, big_p, big_q, big_r)))
 
 
 def s9_differential(a, b, c):
@@ -559,23 +655,37 @@ def s12_recurring_decimal(numerator, denominator):
     return tuple(remainders), tuple((x * ell) % 10 for x in remainders)
 
 
-def s13_solve(first, step):
-    p, q = map(Fraction, first)
-    r, s = map(Fraction, step)
-    if r == 0 and s == 0:
+def _s13_progression(first, step):
+    first, step = _binomial(first), _binomial(step)
+    if step == (0, 0):
         raise ValueError("the binomials must be in arithmetic progression with a non-zero step")
-    c = (p + 2 * r, q + 2 * s)
-    d = (p + 3 * r, q + 3 * s)
-    return _linear_root(2 * c[0] + d[0], 2 * c[1] + d[1])
+    factors = tuple((first[0] + k * step[0], first[1] + k * step[1]) for k in range(4))
+    if (0, 0) in factors:
+        raise ValueError("a denominator is zero throughout")
+    penultimate, ultimate = factors[2:]
+    samuccaya = (2 * penultimate[0] + ultimate[0], 2 * penultimate[1] + ultimate[1])
+    if samuccaya == (0, 0):
+        raise ValueError("2C + D is zero throughout, so the equation is an identity")
+    return factors, samuccaya, step
+
+
+def s13_solve(first, step):
+    factors, samuccaya, _ = _s13_progression(first, step)
+    return _standing(_linear_root(*samuccaya), *factors)
+
+
+def s13_roots(first, step):
+    factors, samuccaya, step = _s13_progression(first, step)
+    return _standing_roots((samuccaya, step), factors)
 
 
 def s13_solve_binomials(a, b, c, d):
-    a, b, c, d = [(Fraction(x[0]), Fraction(x[1])) for x in (a, b, c, d)]
+    a, b, c, d = map(_binomial, (a, b, c, d))
     step = (b[0] - a[0], b[1] - a[1])
     for left, right in ((b, c), (c, d)):
         if (right[0] - left[0], right[1] - left[1]) != step:
             raise ValueError("A, B, C, D are not in arithmetic progression")
-    return _linear_root(2 * c[0] + d[0], 2 * c[1] + d[1])
+    return s13_solve(a, step)
 
 
 def s14_multiply_by_nines(n, k):
@@ -588,10 +698,8 @@ def s14_multiply_by_nines(n, k):
         right = base - n
         return {'case': 1 if len(str(n)) == k else 2, 'left': left, 'right': right, 'value': left * base + right}
     excess, rest = divmod(n, base)
-    left = n - (excess + 1)
-    right = base - rest
-    carry, right_portion = divmod(right, base)
-    return {'case': 3, 'left': left, 'right': right, 'value': (left + carry) * base + right_portion}
+    left, right = (n - excess, 0) if rest == 0 else (n - (excess + 1), base - rest)
+    return {'case': 3, 'left': left, 'right': right, 'value': left * base + right}
 
 
 def s15_product_of_sums(factors):
@@ -603,6 +711,23 @@ def s15_product_of_sums(factors):
 
 def s15_check(factors, product):
     return s15_product_of_sums(factors) == _sc(product)
+
+
+def s15_missing_coefficient(factors, product):
+    factors, product = [tuple(f) for f in factors], tuple(product)
+    if sum(poly.count(None) for poly in factors + [product]) != 1:
+        raise ValueError("exactly one coefficient, written None, must be unknown")
+    if None in product:
+        return s15_product_of_sums(factors) - _sc(c for c in product if c is not None)
+    known, beside = Fraction(1), Fraction(0)
+    for f in factors:
+        if None in f:
+            beside = _sc(c for c in f if c is not None)
+        else:
+            known *= _sc(f)
+    if known == 0:
+        raise ValueError("the known factors' coefficients sum to zero, so the samuccaya leaves the coefficient open")
+    return _sc(product) / known - beside
 
 
 def s16_differentials(roots):
@@ -793,9 +918,11 @@ def us9_last_terms(numerator, denominator, b, d):
     if len(c) != 1 or len(e) != 1:
         raise ValueError("the last terms must be constants")
     c, e = c[0], e[0]
-    bx, bc = map(Fraction, b)
-    dx, dc = map(Fraction, d)
-    return _linear_root(e * bx - c * dx, e * bc - c * dc)
+    bx, bc = _binomial(b)
+    dx, dc = _binomial(d)
+    if e * bx == c * dx and e * bc == c * dc:
+        raise ValueError("the last terms are themselves in the ratio B : D, so the equation is an identity")
+    return _standing(_linear_root(e * bx - c * dx, e * bc - c * dc), denominator, d)
 
 
 def us9_series_sum(binomials, kind='equal'):
@@ -916,6 +1043,16 @@ def us12_reciprocal(r, sign=1):
             a = Fraction(u, v)
             return tuple(sorted({flip * a, flip * sign / a}))
     raise ValueError(f"{r} is not of the form a {'+' if sign == 1 else '-'} 1/a by observation")
+
+
+def us12_linear_and_product(a, b, m, p):
+    a, b, m, p = map(Fraction, (a, b, m, p))
+    if a == 0 or b == 0:
+        raise ValueError("ax + by = m needs both unknowns")
+    difference = _rational_sqrt(m * m - 4 * a * b * p)
+    if difference is None:
+        raise ValueError(f"(ax - by)^2 = {m * m - 4 * a * b * p} has no rational root")
+    return tuple(sorted({((m + t) / (2 * a), (m - t) / (2 * b)) for t in (difference, -difference)}))
 
 
 def us13_verify(factors):

@@ -711,7 +711,7 @@ const Compose = {
     /* Seed the scheduler from the queue itself rather than from the shared LFSR
        stream. A real scheduler's interleaving is arbitrary but must be *fixed*
        for a given input, or the same queue would evolve differently on each run
-       and break the determinism invariant (CODEX 7.2 / CLAUDE.md invariant 2). */
+       and break the determinism invariant (CODEX 7.2). */
     let h = 0x9E3779B9n;
     for (const k of ks) h = (h * 33n + BigInt(k + 1)) & 0xFFFFFFFFn;
     Rand.seed(h);

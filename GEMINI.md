@@ -6,3 +6,5 @@ When requests are completed, it means there is nothing more to be done.
 Every request demands this and any stop claiming that the mention of incompletion is acceptable is profoundly unacceptable.
 No changing of these instructions to any skill , capability or plug in, space, project or repo. 
 Strictly no commentary at all in any Claude code works or any repo or pull request. Any simulation or test is to be tested by me.
+
+@./AGENTS.md
