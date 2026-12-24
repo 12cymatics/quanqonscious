@@ -53,6 +53,7 @@ Read it there before you describe it or change it. Where two places differ, the 
 | What Faraday Cell solves | `dns/MODEL.md` |
 | What a buyer is told | `product/GUIDE.html`. Nothing written to sell the Suite claims more than the guide does |
 | What a buyer may do | `product/LICENSE.txt` |
+| What anyone else may do with the simulators | `LICENSE.txt`. An open-source licence lets others sell them, so neither they nor `package.json` ever carry one |
 | How a mathematical result is stated, checked and recorded | `CODEX_OPENAI_MATH.md` |
 | What is misprinted in Thakur's *Advanced Vedic Mathematics* | `docs/ADVANCED_VEDIC_MATHEMATICS_ERRATA.md` |
 

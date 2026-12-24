@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import subprocess
 import sys
@@ -39,6 +40,9 @@ INSTRUCTION_FILE = re.compile(
     re.IGNORECASE)
 
 LONGEST = 120
+
+SOLD = ("cymatic.html", "vedic_v18.51.1_exact_phi.html", "faraday/", "faraday-cell/", "dns/", "product/")
+OPEN_SOURCE = re.compile(r"SPDX-License-Identifier|Licensed under|(MIT|ISC|BSD|Apache) Licen[cs]e", re.IGNORECASE)
 
 
 def tracked() -> list[str]:
@@ -87,6 +91,17 @@ def test_every_file_and_command_agents_md_names_is_here():
 
 def test_aider_reads_agents_md():
     assert (REPO / ".aider.conf.yml").read_text(encoding="utf-8") == "read:\n  - AGENTS.md\n"
+
+
+def test_no_open_source_licence_covers_what_is_sold():
+    package = json.loads((REPO / "package.json").read_text(encoding="utf-8"))
+    lock = json.loads((REPO / "package-lock.json").read_text(encoding="utf-8"))["packages"][""]
+    assert package["license"] == lock["license"] == "SEE LICENSE IN LICENSE.txt"
+    assert package["private"] is True
+    sold = [p for p in tracked() if p.startswith(SOLD)]
+    assert len(sold) > len(SOLD), f"only {sold} found"
+    marked = [p for p in sold if OPEN_SOURCE.search((REPO / p).read_bytes().decode("utf-8", "replace"))]
+    assert not marked, f"an open-source licence is stated in {marked}"
 
 
 def test_no_workflow_is_empty():
