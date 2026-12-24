@@ -2,7 +2,7 @@
 
 ## Interactive Stone Basin Studio
 
-[Open the interactive Faraday GPU simulator](https://colab.research.google.com/github/12cymatics/quanqonscious/blob/acf44f9990fd3fbacb47033508ef4b033ea476ef/notebooks/faraday_ns_cloud_gpu.ipynb). Choose **Runtime → Change runtime type → T4 GPU** and press **▶** on the single cell. The first launch downloads [the pinned solver](https://github.com/12cymatics/quanqonscious/commit/34477b598a007fefb499cef3c8fae7024e27b695) and compiles the CUDA modules for the assigned device. When the worker loads its CUDA kernel, the notebook prints the GPU name and opens the studio below the build output.
+[Open the interactive Faraday GPU simulator](https://colab.research.google.com/github/12cymatics/quanqonscious/blob/b95079bf0bfc2b43e17872d0e9e7f518b3c31bd4/notebooks/faraday_ns_cloud_gpu.ipynb). Choose **Runtime → Change runtime type → T4 GPU** and press **▶** on the single cell. The first launch downloads [the pinned solver](https://github.com/12cymatics/quanqonscious/commit/eaac11af98eb889c6c976a184f8037678aa9bd33) and compiles the CUDA modules for the assigned device. When the worker loads its CUDA kernel, the notebook prints the GPU name and opens the studio below the build output.
 
 Keep the notebook connected. Running the cell again starts a new basin and reuses the compiled modules in the same runtime. Save any exports first.
 

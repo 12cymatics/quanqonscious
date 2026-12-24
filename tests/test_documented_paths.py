@@ -146,6 +146,15 @@ def test_line_range_citations_point_at_what_they_name():
     assert not problems, "line-range citations point elsewhere:\n  " + "\n  ".join(problems)
 
 
+def test_the_colab_guide_names_the_commits_the_notebooks_open():
+    guide = (REPO / "scripts/FARADAY-NS-CLOUD-GPU.md").read_text(encoding="utf-8")
+    linked = set(re.findall(r"/quanqonscious/commit/([0-9a-f]{40})", guide))
+    opened = {commit for path in (REPO / "notebooks").glob("faraday_ns_*.ipynb")
+              for commit in re.findall(r'SOURCE_REF = \\"([0-9a-f]{40})', path.read_text(encoding="utf-8"))}
+    assert len(opened) == 2, f"the notebooks open {sorted(opened)}"
+    assert linked == opened, f"the guide links {sorted(linked)}, the notebooks open {sorted(opened)}"
+
+
 def test_the_tracked_set_was_read():
     assert len(TRACKED) > 100, f"git ls-files returned {len(TRACKED)} paths"
 
