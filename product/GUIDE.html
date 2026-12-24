@@ -26,11 +26,72 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; 
 <body>
 <main>
 <h1>QuanQonscious Simulation Suite</h1>
-<p class="lead">User guide, version 1.0.3. <a href="START-HERE.html">Back to the start page</a></p>
+<p class="lead">User guide, version 1.1.0. <a href="START-HERE.html">Back to the start page</a></p>
 
 <h2>Running it</h2>
-<p>Extract the ZIP, open the folder and open <code>START-HERE.html</code> in a desktop browser. Chrome, Edge, Firefox and Safari all work. Nothing is installed, nothing is downloaded and no account is needed. Both simulators run entirely on your computer and send nothing anywhere.</p>
+<p>Extract the ZIP, open the folder and open <code>START-HERE.html</code> in a desktop browser. Chrome, Edge, Firefox and Safari all work. Nothing is installed, nothing is downloaded and no account is needed. All three simulators run entirely on your computer and send nothing anywhere.</p>
 <p>The pictures need WebGL2, which every current desktop browser has. A file preview that does not run JavaScript, such as the one in a phone's Files app or an email attachment viewer, shows the controls but nothing moves. Open the file in the browser itself.</p>
+
+<h2>Faraday Cell</h2>
+<p>A driver shakes the middle of a thin square plate, and the plate is the floor of a cup of liquid. The plate bends, the liquid pushes back on it, and waves stand on the surface in patterns that change with the frequency. The simulator solves the bending plate and the three-dimensional nonlinear Navier&ndash;Stokes equations of the liquid together. A second vessel, a rigid round dish, is one button away.</p>
+
+<h3>What you see at the start</h3>
+<p>The page starts by itself: water 4&nbsp;mm deep in a cup 50&nbsp;mm across, on an acrylic plate 0.8&nbsp;mm thick, driven at 57.8&nbsp;Hz. The driver finds the strength it needs, and the waves build until the pattern stands. How long that takes depends on your graphics chip.</p>
+<p>Under the picture is the resonance finder. It works out from theory the frequencies at which patterns start most easily, 88 of them between 11 and 5,547&nbsp;Hz for this cup, and draws each as a small picture. Click one, or drag the slider, to go there. The count on the right goes up each time you watch a pattern stand.</p>
+
+<h3>The square cup's controls</h3>
+<div class="scroll">
+<table data-page="faraday-cell.html">
+<tr><th>square cup, round dish</th><td>Which vessel is on show.</td></tr>
+<tr><th>previous pattern, next pattern, tour them all</th><td>Step through the finder's patterns, or play through them one after another.</td></tr>
+<tr><th>Settle &amp; restart</th><td>Lets the liquid come to rest and starts again from new ripples.</td></tr>
+<tr><th>driver frequency</th><td>Any frequency this cup can be solved at. The page says so if you ask for one outside that range.</td></tr>
+<tr><th>finds its own, I set it</th><td>Whether the driver pushes until the waves reach the size on the slider and then holds it, or pushes exactly as hard as you say.</td></tr>
+<tr><th>liquid, light, height, sand, plate</th><td>What is drawn: the liquid itself, a ring light reflected by the slopes, the height in colour, sand carried by the surface, or the bare plate with its bending exaggerated.</td></tr>
+<tr><th>3D, from above</th><td>The view. In 3D, drag to turn and tilt, and scroll or pinch to zoom. The small picture shows the same waves from above.</td></tr>
+<tr><th>slow, strobe, fast, pause</th><td>Slow motion, one flash per wave so that the pattern stands still, or as fast as the computer can solve it. <strong>pause</strong> holds the picture, and the same button, now <strong>resume</strong>, carries on.</td></tr>
+<tr><th>Side, Liquid depth, Plate thickness</th><td>The cup, 10 to 150&nbsp;mm across. The menu below them changes the plate's material. A change starts the run again and finds the patterns again.</td></tr>
+<tr><th>eightfold, fourfold, free</th><td>The symmetry the solver keeps to. <strong>free</strong> assumes none, solves the whole cup and is about five times slower.</td></tr>
+<tr><th>2048, 4K, save</th><td>Saves the view as a picture 2,048 or 3,840 pixels wide.</td></tr>
+<tr><th>what holds the plate: 15 conditions</th><td>The 15 conditions the plate's bending has to meet at its edges, corners and centre, and how closely this run meets each.</td></tr>
+<tr><th>Density, Viscosity, Surface tension, Gravity</th><td>The liquid, if you want one that is not in the menu.</td></tr>
+<tr><th>Plate stiffness, Plate density, Plate damping</th><td>The plate, if you want one that is not in the menu.</td></tr>
+<tr><th>standard grid, fine grid</th><td>The fine grid uses more cells, layers and steps. It is several times slower.</td></tr>
+</table>
+</div>
+
+<h3>The round dish's controls</h3>
+<p>The dish is rigid and shaken as a whole. It starts 20&nbsp;mm across at 56.5&nbsp;Hz, where four crests form around the rim. Its driver does not find its own strength: you set it, and the page says what theory expects at that setting.</p>
+<div class="scroll">
+<table data-page="faraday-cell.html">
+<tr><th>43.5 Hz, 56.5 Hz, 70 Hz, 99.5 Hz, 67 Hz, 83 Hz</th><td>Six settings to try, each named for the pattern it makes.</td></tr>
+<tr><th>Start</th><td>Starts the run, or starts it again.</td></tr>
+<tr><th>live, fast, replay</th><td>Shows every computed frame as it arrives, runs flat out and skips frames, or loops the frames kept so far. The slider beside them picks one frame.</td></tr>
+<tr><th>wave shapes</th><td>A chart of how tall each wave shape is, cycle by cycle, with the growth that small-wave theory predicts next to the growth measured in the run.</td></tr>
+<tr><th>drive frequency, shaking strength</th><td>How the dish is shaken. <strong>tune to a wave shape</strong> sets the frequency for the number of crests you choose.</td></tr>
+<tr><th>Diameter, Depth</th><td>The dish.</td></tr>
+<tr><th>waves, nodes, change</th><td>The surface coloured by height, the lines where the height is zero, or the change since the start. <strong>light</strong> and <strong>sand</strong> are as in the square cup.</td></tr>
+<tr><th>pour sand</th><td>Puts fresh sand on the surface.</td></tr>
+<tr><th>start from, new ripples</th><td>The surface at the start: random ripples, or one wave shape of a size you choose.</td></tr>
+<tr><th>render &amp; save</th><td>Saves the picture at the size chosen beside it.</td></tr>
+<tr><th>3D Navier&ndash;Stokes, modal + Floquet</th><td>What the surface is drawn from. The first is the solver. The second is a quick reference picture made of the dish's natural wave shapes. It is not a solution of the equations, and the page says so.</td></tr>
+<tr><th>re-excite, phase I, phase II, swap, run</th><td>Only with <strong>modal + Floquet</strong>: start the reference picture again, choose its phase, and work out how stable the flat surface is.</td></tr>
+<tr><th>GPU, CPU</th><td>What draws the picture. The solver is the same.</td></tr>
+<tr><th>pinned, free</th><td>How the surface meets the wall. The solver keeps it pinned. <strong>free</strong> is for the reference picture only.</td></tr>
+</table>
+</div>
+
+<h3>What it is, and what it is not</h3>
+<ul>
+<li>It solves the full nonlinear equations on a finite grid. In the square cup the plate and the liquid act on each other at every step. The number of cells grows with the frequency, and the page shows the grid, the step and how closely the flow in and out of the cells balances.</li>
+<li>The square cup is calculated by the graphics chip in 32-bit numbers. The round dish is calculated by the processor in double precision.</li>
+<li>The finder uses the theory of small waves, so it shows where a pattern starts. The picture comes from the full equations, where waves of different shapes mix, so it can look different.</li>
+<li>It is slower than the liquid. The page shows by how much.</li>
+<li>The surface has one height at each point. There are no jets, droplets, trapped air or breaking waves. If the driver throws the liquid clear or leaves part of the plate dry, the run stops and says so.</li>
+<li>In the square cup the liquid slides along the walls, and the walls are taken to be too light to hold the plate's edges.</li>
+<li>The sand follows the computed flow at the surface. It does not push back on the liquid.</li>
+<li>It has not been compared with an experiment or with another published code.</li>
+</ul>
 
 <h2>Vedic Sutra Simulator</h2>
 <p>The simulator holds a field of 16 numbers, one on each corner of a tesseract. Every number is an exact fraction, never a rounded decimal. The 29 methods of Bharati Krishna Tirthaji's <em>Vedic Mathematics</em>, 16 sutras and 13 sub-sutras, each read their operands from the field, work their method exactly as the book does, and turn the field by the result. Around them run the magnetism, vortex and drive stages. The torus shows the field: its shape follows the field, the lines on it are the currents along the 32 edges, and the patches are the flux through the 16 cells.</p>
@@ -74,8 +135,8 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; 
 <li>It makes no claim about physics, medicine or consciousness.</li>
 </ul>
 
-<h2>Faraday Cell</h2>
-<p>A stone basin of liquid is shaken up and down, and waves form on its surface. This simulator solves the three-dimensional nonlinear Navier&ndash;Stokes equations for an incompressible Newtonian liquid with a free surface, a pinned rim and a no-slip floor and wall. The page is headed <em>Cymatica, Stone Basin Studio</em>.</p>
+<h2>Stone Basin Studio</h2>
+<p>A stone basin of liquid is shaken up and down, and waves form on its surface. This simulator solves the three-dimensional nonlinear Navier&ndash;Stokes equations for an incompressible Newtonian liquid with a free surface, a pinned rim and a no-slip floor and wall. It is a separate solver from Faraday Cell's, and it can share the work between processor cores.</p>
 
 <h3>What you see at the start</h3>
 <p>The page starts by itself: pure water at 20&nbsp;&deg;C, 5&nbsp;mm deep, in a granite basin 30&nbsp;mm across, shaken at 4,392&nbsp;Hz with a peak displacement of 3&nbsp;&micro;m. The surface starts at rest in a shape 0.1&nbsp;&micro;m high, and its height is drawn 100 times larger than it is.</p>
@@ -83,7 +144,7 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; 
 
 <h3>The controls</h3>
 <div class="scroll">
-<table data-page="faraday-cell.html">
+<table data-page="stone-basin-studio.html">
 <tr><th>RESTART, PAUSE</th><td>RESTART goes back to the starting surface and runs. PAUSE holds the computed state, and the same button, now RESUME, carries on from it.</td></tr>
 <tr><th>REFRESH LIQUID</th><td>Goes back to the starting surface with the values you entered. A paused run stays paused.</td></tr>
 <tr><th>Frequency, Whole-cup peak displacement</th><td>How the basin is shaken: 5 to 300,000&nbsp;Hz and 0.01 to 10,000&nbsp;&micro;m. The peak acceleration this gives is shown below them. A change starts the run again.</td></tr>
@@ -114,7 +175,7 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; 
 <h2>Requirements</h2>
 <ul>
 <li>A desktop or laptop computer with a current browser.</li>
-<li>WebGL2 for the pictures. All calculation is done on the processor in double precision or exact arithmetic.</li>
+<li>WebGL2 for the pictures, and for the square cup in Faraday Cell, which the graphics chip also calculates. Everything else is calculated on the processor.</li>
 <li>No network connection.</li>
 </ul>
 
@@ -124,7 +185,9 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; 
 <tr><th>Nothing moves</th><td>The file is open in a preview, not a browser. Open it in Chrome, Edge, Firefox or Safari.</td></tr>
 <tr><th>The picture is blank</th><td>WebGL2 is off or unavailable. Turn on hardware acceleration in the browser's settings, or try another browser.</td></tr>
 <tr><th>The Vedic simulator steps slowly with many sutras on</th><td>Exact arithmetic grows with every step. Use a preset, or press RESET to return to the seed.</td></tr>
-<tr><th>The Faraday clock barely advances</th><td>That is the cost of a fine grid. Leave it running, choose a coarser grid under Grid resolution, or raise Solver threads.</td></tr>
+<tr><th>Faraday Cell is slow</th><td>Choose <strong>eightfold</strong> and <strong>standard grid</strong>, a smaller cup or a lower frequency. Turn on hardware acceleration in the browser's settings, so that the graphics chip does the work.</td></tr>
+<tr><th>Faraday Cell says the plate is too thin, or the liquid was thrown clear</th><td>Press the button it offers, choose gentler waves, or let the driver find its own strength. Then press Settle &amp; restart.</td></tr>
+<tr><th>The clock in Stone Basin Studio barely advances</th><td>That is the cost of a fine grid. Leave it running, choose a coarser grid under Grid resolution, or raise Solver threads.</td></tr>
 </table>
 </div>
 </main>

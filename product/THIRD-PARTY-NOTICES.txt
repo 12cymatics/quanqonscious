@@ -1,4 +1,4 @@
-QuanQonscious Simulation Suite 1.0.3
+QuanQonscious Simulation Suite 1.1.0
 Sources and notices
 
 This file records where the material in this package comes from. It is a
@@ -7,12 +7,27 @@ record, not legal advice.
 
 1. Software
 
-All program code in vedic-sutra-simulator.html and faraday-cell.html was
-written for this project. Neither page loads a script, font, style sheet or
-data file from anywhere else, and neither contains a third-party library.
+All program code in faraday-cell.html, vedic-sutra-simulator.html and
+stone-basin-studio.html was written for this project. None of the pages loads
+a script, font, style sheet or data file from anywhere else, and none contains
+a third-party library. No part of this package is open source.
 
 
-2. Vedic Sutra Simulator
+2. Faraday Cell
+
+The equations solved are the incompressible Navier-Stokes equations with a
+free surface and the equation of a thin elastic plate. They are standard
+physics and belong to no one.
+
+The densities, viscosities, surface tensions and plate stiffnesses in the
+menus are typical values. No source is recorded for them. Each can be changed
+on the page.
+
+The page's code and that of Stone Basin Studio hold the reported facts, and
+leave out the pattern atlas, that are described at the end of section 4.
+
+
+3. Vedic Sutra Simulator
 
 The 29 methods are those of:
 
@@ -29,10 +44,10 @@ Those examples are used in the project's own checks, which are not part of
 this package. Errors found in the printed examples were corrected before use.
 
 
-3. Faraday Cell
+4. Stone Basin Studio
 
 The equations solved are the incompressible Navier-Stokes equations with a
-free surface. They are standard physics and belong to no one.
+free surface.
 
 Density, viscosity and surface tension of water and salt water are calculated
 from published formulas:
@@ -48,29 +63,30 @@ from published formulas:
 temperature: density 1.046, viscosity 1.93, surface tension 0.925. No source
 is recorded for these three numbers.
 
-The page's code also names ring shapes from Alexander Thom's classification of
-stone circles, and holds a small number of reported facts from:
+The code of this page and of Faraday Cell also names ring shapes from Alexander
+Thom's classification of stone circles, and holds a small number of reported
+facts from:
 
   Merlin Sheldrake and Rupert Sheldrake, "Determinants of Faraday Wave-Patterns
   in Water Samples Oscillated Vertically at a Range of Frequencies from 50-200
   Hz", WATER 9, 2017. DOI 10.14294/WATER.2017.6
 
 Those facts are the three cell diameters, the range of drive voltages, and
-the pattern symmetries the paper reports at a few named frequencies. The page
-does not show them and the solver does not use them. No photograph, figure or
+the pattern symmetries the paper reports at a few named frequencies. The pages
+do not show them and the solvers do not use them. No photograph, figure or
 text of the paper is included.
 
 What is NOT in this package: the project's development version also holds a
 pattern atlas, a table of about 600 entries measured from the paper's
 photographs. The licence under which the paper was published has not been
-confirmed, so the atlas has been taken out of faraday-cell.html in this
-package and the control that displayed it is hidden. The solver never used
-it. tools/check-product.mjs in the project checks that no atlas record is in
-the page. If permission is obtained, or the paper's licence is confirmed to
+confirmed, so the atlas has been taken out of both pages in this package, and
+the controls that displayed it are hidden. The solvers never used it.
+tools/check-product.mjs in the project checks that no atlas record is in
+either page. If permission is obtained, or the paper's licence is confirmed to
 allow commercial reuse, the atlas can be put back.
 
 
-4. Names
+5. Names
 
 "Vedic Mathematics" is the title of Tirthaji's book and a general term for
 his methods. This package is not published by, endorsed by or connected with

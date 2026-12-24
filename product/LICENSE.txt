@@ -1,4 +1,4 @@
-QuanQonscious Simulation Suite 1.0.3
+QuanQonscious Simulation Suite 1.1.0
 End User Licence
 
 Copyright (c) 2025-2026 Daniel James Elliot Meyer. All rights reserved.
@@ -42,7 +42,7 @@ in THIRD-PARTY-NOTICES.txt and stays subject to its own terms.
 4. What the software is
 
 The software is a mathematical and numerical model. GUIDE.html states what
-each simulator does and does not represent, and that neither has been
+each simulator does and does not represent, and that none has been
 validated against an experiment. It is not a medical, safety, engineering
 design or financial tool, and its output must not be relied on where an
 error could cause injury, damage or loss.

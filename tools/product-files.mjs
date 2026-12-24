@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const NAME = 'QuanQonscious-Simulation-Suite';
-export const VERSION = '1.0.3';
+export const VERSION = '1.1.0';
 export const RELEASED = new Date(Date.UTC(2026, 11, 24));
 
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -39,15 +39,29 @@ function changed(text, from, to, times) {
   return text.replace(from, () => to);
 }
 
-export function faradayPage(page) {
-  let out = emptied(page, 'ATLAS');
-  out = changed(out, /atlas:\s*(["'])(?:small|medium)\1,\s*reps:\s*\d+,\s*note:\s*(["'])(?:(?!\2).)*\2/g,
+function withoutAtlas(page) {
+  return changed(emptied(page, 'ATLAS'), /atlas:\s*(["'])(?:small|medium)\1,\s*reps:\s*\d+,\s*note:\s*(["'])(?:(?!\2).)*\2/g,
     'atlas:null,reps:0,note:"no atlas in this build"', 2);
+}
+
+export function faradayPage(page) {
+  let out = changed(withoutAtlas(page), /<meta name="claude:search" content="[^"]*">\n/g, '', 1);
+  out = changed(out, /<script type="module">const h=self\.claude\?\.hot(?:(?!<\/script>)[\s\S])*<\/script>\n/g, '', 1);
+  out = changed(out, /<div class="fld">(?=\s*<label class="lab" for="configurationMode">)/g, '<div class="fld" style="display:none">', 1);
+  out = changed(out, /<label class="hint">(?=<input type="checkbox" id="comparePaper">)/g, '<label style="display:none">', 1);
+  out = changed(out, /empirical <b id="oFold"><\/b>-fold<br>/g, '<span hidden>empirical <b id="oFold"></b>-fold</span>', 1);
+  out = changed(out, /&nbsp; conf <b id="oConf"><\/b><br>\s*<span id="oRisk"><\/span>/g, '<span hidden>conf <b id="oConf"></b><span id="oRisk"></span></span>', 1);
+  out = changed(out, /    \['empirical fold',(?:(?!\n    \['states drawn')[\s\S])*\n(?=    \['states drawn')/g, '', 1);
+  return changed(out, /  cells\.push\(\['printed classification',(?:(?!no atlas for this diameter)[\s\S])*no atlas for this diameter<\/span>', false\]\);\n/g, '', 1);
+}
+
+export function basinPage(page) {
+  let out = withoutAtlas(page);
   out = changed(out, /<label [^>]*>(?=<input type="checkbox" id="comparePaper">)/g, '<label style="display:none">', 1);
   out = changed(out, /comparePaper:\s*true\b/g, 'comparePaper:false', 1);
   out = changed(out, /The paper atlas is optional comparison data and never selects nonlinear patterns\./g,
     'This build carries no paper atlas.', 1);
-  return changed(out, /Open (?:the extracted )?index\.html/g, 'Open faraday-cell.html', 3);
+  return changed(out, /Open (?:the extracted )?index\.html/g, 'Open stone-basin-studio.html', 3);
 }
 
 export const FILES = [
@@ -55,8 +69,9 @@ export const FILES = [
   ['product/GUIDE.html', 'GUIDE.html'],
   ['product/LICENSE.txt', 'LICENSE.txt'],
   ['product/THIRD-PARTY-NOTICES.txt', 'THIRD-PARTY-NOTICES.txt'],
+  ['faraday_square_cup.html', 'faraday-cell.html', faradayPage],
   ['vedic_v18.51.1_exact_phi.html', 'vedic-sutra-simulator.html'],
-  ['faraday-cell/faraday-cell-standalone.html', 'faraday-cell.html', faradayPage],
+  ['faraday-cell/faraday-cell-standalone.html', 'stone-basin-studio.html', basinPage],
 ];
 
 export function productFile([from, , change]) {

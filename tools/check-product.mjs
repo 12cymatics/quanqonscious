@@ -38,17 +38,25 @@ for (const name of ['START-HERE.html', 'GUIDE.html']) {
   ok(links.length > 0 && links.every(l => want.includes(`${NAME}/${l}`)), `every link in ${name} is a file in the package`, links.join(' '));
 }
 
-const kernel = text('faraday-cell.html').match(/<script id="faradayKernel">([\s\S]*?)<\/script>/)[1];
-const loaded = { exports: {} };
-vm.runInNewContext(kernel, { module: loaded });
-const { ATLAS, CELLS } = loaded.exports;
-ok(Object.keys(ATLAS).length === 0, 'the Faraday page carries no atlas record', Object.keys(ATLAS).join(' '));
-ok(Object.values(CELLS).every(cell => cell.atlas === null), 'no cell of the Faraday page names an atlas');
+const basin = { exports: {} };
+vm.runInNewContext(text('stone-basin-studio.html').match(/<script id="faradayKernel">([\s\S]*?)<\/script>/)[1], { module: basin });
+const cell = text('faraday-cell.html').match(/<script id="kernel" type="text\/plain">([\s\S]*?)<\/script>/)[1];
+for (const [page, { ATLAS, CELLS }] of [['stone-basin-studio.html', basin.exports], ['faraday-cell.html', vm.runInNewContext(`${cell}\n;({ ATLAS, CELLS })`, { atob })]]) {
+  ok(Object.keys(ATLAS).length === 0, `${page} carries no atlas record`, Object.keys(ATLAS).join(' '));
+  ok(Object.keys(CELLS).length === 3 && Object.values(CELLS).every(c => c.atlas === null), `no cell of ${page} names an atlas`);
+}
+ok(!/claude/i.test(text('faraday-cell.html').replace(/typeof claude !== 'undefined'( && claude\.use)?|await claude\.use\('downloads'\)/g, '')), 'faraday-cell.html carries nothing that only claude.ai uses');
 
-const plain = s => s.replace(/<[^>]*>/g, '').replace(/&middot;/g, '·').replace(/&omega;/g, 'ω').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const plain = s => s.replace(/<[^>]*>/g, ' ').replace(/&middot;/g, '·').replace(/&omega;/g, 'ω').replace(/&ndash;/g, '–').replace(/&amp;/g, '&').replace(/&nbsp;|[‹›]|\s+/g, ' ').replace(/ +/g, ' ').trim();
 const names = (label, name) => label === name || label.startsWith(`${name} `);
-for (const [, page, rows] of text('GUIDE.html').matchAll(/<table data-page="([^"]+)">([\s\S]*?)<\/table>/g)) {
-  const markup = text(page).replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '').split('<div id="retainedDiagnostics"')[0];
+const tables = new Map();
+for (const [, page, rows] of text('GUIDE.html').matchAll(/<table data-page="([^"]+)">([\s\S]*?)<\/table>/g)) tables.set(page, (tables.get(page) || '') + rows);
+const simulators = FILES.map(f => f[1]).filter(t => /\.html$/.test(t) && !['START-HERE.html', 'GUIDE.html'].includes(t));
+ok(JSON.stringify([...tables.keys()].sort()) === JSON.stringify([...simulators].sort()), `the guide describes the controls of all ${simulators.length} simulators`, [...tables.keys()].join(' '));
+ok(simulators.every(page => text('START-HERE.html').includes(`<a class="card" href="${page}">`)), 'the start page opens every simulator');
+for (const [page, rows] of tables) {
+  const markup = text(page).replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '').split('<div id="retainedDiagnostics"')[0]
+    .replace(/<div class="fld" data-for="reference" hidden>[\s\S]*?(?=<div class="fld" data-for="general">)/, '');
   const labels = [...markup.matchAll(/>([^<>]+)</g)].map(m => plain(m[1])).filter(Boolean);
   const buttons = [...markup.matchAll(/<button\b(?![^>]*id="pre-)[^>]*>([\s\S]*?)<\/button>/g)].map(m => plain(m[1])).filter(b => /[A-Za-z]/.test(b));
   const told = [...rows.matchAll(/<th>([\s\S]*?)<\/th>/g)].flatMap(m => plain(m[1]).split(', '));

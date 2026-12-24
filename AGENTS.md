@@ -9,17 +9,18 @@ Strictly no commentary at all in any Claude code works or any repo or pull reque
 
 ## What this repository is for
 
-It has to earn money. What it sells is the **QuanQonscious Simulation Suite**, two simulators that run offline in a browser:
+It has to earn money. What it sells is the **QuanQonscious Simulation Suite**, three simulators that run offline in a browser:
 
 | In the package | Made from |
 |---|---|
+| Faraday Cell | `faraday_square_cup.html` |
 | Vedic Sutra Simulator | `vedic_v18.51.1_exact_phi.html` |
-| Faraday Cell | `cymatic.html` and the code it loads from `faraday/` and `dns/` |
+| Stone Basin Studio | `cymatic.html` and the code it loads from `faraday/` and `dns/` |
 | Start page, guide, licence, notices | `product/` |
 
 `node tools/build-product.mjs` makes the package a buyer gets. The package is never committed: a committed copy goes out of date, and gives the paid files to anyone who can read the repository.
 
-Everything else here feeds those two, proves what they say, or waits. The HSQCP platform with its metering and certification, and the funding proposal, are ideas. Build towards one only when Daniel asks for it by name.
+Everything else here feeds those three, proves what they say, or waits. The HSQCP platform with its metering and certification, and the funding proposal, are ideas. Build towards one only when Daniel asks for it by name.
 
 ## What to do first
 
@@ -29,12 +30,12 @@ Daniel's request, whole. When the choice is yours, take the first of these that 
 2. Something `product/GUIDE.html` says that is not so, or something the simulators do that it leaves out.
 3. Something that makes the Suite worth more to the person who buys it.
 
-Open the page in a browser, use it as a buyer would, and look at the picture. In December 2026 every check passed while the stone basin of Faraday Cell was not being drawn.
+Open the page in a browser, use it as a buyer would, and look at the picture. In December 2026 every check passed while Stone Basin Studio was not drawing its basin.
 
 ## What finished means
 
 - What was asked for works in the file Daniel opens. A report, a plan, a list of faults or a row of passing checks is not the work.
-- A fault is repaired where it starts, and no place still shows it. Google Colab opens Faraday Cell from the commit named in `notebooks/faraday_ns_cloud_gpu.ipynb`, so a repaired page reaches it only when that commit and the links in `scripts/FARADAY-NS-CLOUD-GPU.md` are moved.
+- A fault is repaired where it starts, and no place still shows it. Google Colab opens Stone Basin Studio from the commit named in `notebooks/faraday_ns_cloud_gpu.ipynb`, so a repaired page reaches it only when that commit and the links in `scripts/FARADAY-NS-CLOUD-GPU.md` are moved.
 - `node tools/check-all.mjs` passes. It needs Node 22 or later, Python 3 with `pytest` and `sympy`, `zip`, and Chrome.
 - There is one pull request, ready to merge, with a plain title and an empty description.
 - If something needs Daniel, everything else is done, and the reply tells him in one line what is needed. That never goes in a file.
@@ -50,10 +51,11 @@ Read it there before you describe it or change it. Where two places differ, the 
 | How to work here | This file. It replaces every earlier set of instructions, including the collaboration contract of October 2026 |
 | What each of the 29 sutras is | `docs/TRUE_SUTRA_REGISTER.md`, from Tirthaji's *Vedic Mathematics* |
 | What the Vedic Sutra Simulator calculates | The code of `vedic_v18.51.1_exact_phi.html` |
-| What Faraday Cell solves | `dns/MODEL.md` |
+| What Faraday Cell calculates | The code of `faraday_square_cup.html` |
+| What Stone Basin Studio solves | `dns/MODEL.md` |
 | What a buyer is told | `product/GUIDE.html`. Nothing written to sell the Suite claims more than the guide does |
 | What a buyer may do | `product/LICENSE.txt` |
-| What anyone else may do with the simulators | `LICENSE.txt`. An open-source licence lets others sell them, so neither they nor `package.json` ever carry one |
+| What anyone else may do with anything here | `LICENSE.txt`. Nothing of Daniel's is open source, because an open-source licence lets others sell it: put none on a file, a folder or a package. Other people's material keeps its own licence |
 | How a mathematical result is stated, checked and recorded | `CODEX_OPENAI_MATH.md` |
 | What is misprinted in Thakur's *Advanced Vedic Mathematics* | `docs/ADVANCED_VEDIC_MATHEMATICS_ERRATA.md` |
 
