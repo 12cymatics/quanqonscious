@@ -1,33 +1,53 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve, join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const NAME = 'QuanQonscious-Simulation-Suite';
-export const VERSION = '1.0.2';
-export const ZIP = join(REPO, 'product', 'dist', `${NAME}-${VERSION}.zip`);
+export const VERSION = '1.0.3';
+export const RELEASED = new Date(Date.UTC(2026, 11, 24));
 
-const SWAPS = [
-  [/const ATLAS=\{[^\n]*\};\n/g, 'const ATLAS={};\n'],
-  ["small:  { d: 10.00, atlas: 'small',  reps: 1, note: 'Figure 16, one sweep' }",
-   "small:  { d: 10.00, atlas: null,     reps: 0, note: 'no atlas in this build' }"],
-  ["medium: { d: 24.25, atlas: 'medium', reps: 3, note: 'Figure 11, three day-replicates' }",
-   "medium: { d: 24.25, atlas: null,     reps: 0, note: 'no atlas in this build' }"],
-  ['<label style="display:block;padding:10px"><input type="checkbox" id="comparePaper">',
-   '<label style="display:none"><input type="checkbox" id="comparePaper">'],
-  ['simT:0,comparePaper:true,', 'simT:0,comparePaper:false,'],
-  ['The paper atlas is optional comparison data and never selects nonlinear patterns.',
-   'This build carries no paper atlas.'],
-];
+export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
-export function withoutAtlas(page) {
-  let out = page;
-  for (const [from, to] of SWAPS) {
-    const found = typeof from === 'string' ? out.split(from).length - 1 : (out.match(from) || []).length;
-    if (found !== 1) throw new Error(`expected one place to change, found ${found}: ${String(from).slice(0, 60)}`);
-    out = typeof from === 'string' ? out.replace(from, () => to) : out.replace(from, () => to);
+function endOfObject(text, open) {
+  let depth = 0;
+  let quote = '';
+  for (let i = open; i < text.length; i++) {
+    const c = text[i];
+    if (quote) {
+      if (c === '\\') i++;
+      else if (c === quote) quote = '';
+    } else if (c === '"' || c === "'" || c === '`') quote = c;
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) return i + 1;
   }
-  return out;
+  throw new Error(`the object that opens at ${open} never closes`);
+}
+
+function emptied(text, name) {
+  const heads = [...text.matchAll(new RegExp(`\\bconst ${name}\\s*=\\s*(?=\\{)`, 'g'))];
+  if (heads.length !== 1) throw new Error(`expected one object named ${name}, found ${heads.length}`);
+  const open = heads[0].index + heads[0][0].length;
+  return `${text.slice(0, open)}{}${text.slice(endOfObject(text, open))}`;
+}
+
+function changed(text, from, to, times) {
+  const found = [...text.matchAll(from)].length;
+  if (found !== times) throw new Error(`expected ${times} of ${from}, found ${found}`);
+  return text.replace(from, () => to);
+}
+
+export function faradayPage(page) {
+  let out = emptied(page, 'ATLAS');
+  out = changed(out, /atlas:\s*(["'])(?:small|medium)\1,\s*reps:\s*\d+,\s*note:\s*(["'])(?:(?!\2).)*\2/g,
+    'atlas:null,reps:0,note:"no atlas in this build"', 2);
+  out = changed(out, /<label [^>]*>(?=<input type="checkbox" id="comparePaper">)/g, '<label style="display:none">', 1);
+  out = changed(out, /comparePaper:\s*true\b/g, 'comparePaper:false', 1);
+  out = changed(out, /The paper atlas is optional comparison data and never selects nonlinear patterns\./g,
+    'This build carries no paper atlas.', 1);
+  return changed(out, /Open (?:the extracted )?index\.html/g, 'Open faraday-cell.html', 3);
 }
 
 export const FILES = [
@@ -36,10 +56,27 @@ export const FILES = [
   ['product/LICENSE.txt', 'LICENSE.txt'],
   ['product/THIRD-PARTY-NOTICES.txt', 'THIRD-PARTY-NOTICES.txt'],
   ['vedic_v18.51.1_exact_phi.html', 'vedic-sutra-simulator.html'],
-  ['faraday-cell/faraday-cell-standalone.html', 'faraday-cell.html', withoutAtlas],
+  ['faraday-cell/faraday-cell-standalone.html', 'faraday-cell.html', faradayPage],
 ];
 
 export function productFile([from, , change]) {
   const raw = readFileSync(join(REPO, from));
   return change ? Buffer.from(change(raw.toString('utf8')), 'utf8') : raw;
+}
+
+export function buildProduct(out) {
+  const folder = join(out, NAME);
+  const zip = join(out, `${NAME}-${VERSION}.zip`);
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(folder, { recursive: true });
+  const sums = FILES.map(entry => {
+    const bytes = productFile(entry);
+    writeFileSync(join(folder, entry[1]), bytes);
+    return `${sha256(bytes)}  ${entry[1]}`;
+  });
+  writeFileSync(join(folder, 'SHA256SUMS.txt'), `${sums.join('\n')}\n`);
+  for (const file of readdirSync(folder)) utimesSync(join(folder, file), RELEASED, RELEASED);
+  utimesSync(folder, RELEASED, RELEASED);
+  execFileSync('zip', ['-X', '-q', '-r', '-9', zip, NAME], { cwd: out, env: { ...process.env, TZ: 'UTC' } });
+  return { folder, zip };
 }

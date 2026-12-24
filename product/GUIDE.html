@@ -26,7 +26,7 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; 
 <body>
 <main>
 <h1>QuanQonscious Simulation Suite</h1>
-<p class="lead">User guide, version 1.0.2. <a href="START-HERE.html">Back to the start page</a></p>
+<p class="lead">User guide, version 1.0.3. <a href="START-HERE.html">Back to the start page</a></p>
 
 <h2>Running it</h2>
 <p>Extract the ZIP, open the folder and open <code>START-HERE.html</code> in a desktop browser. Chrome, Edge, Firefox and Safari all work. Nothing is installed, nothing is downloaded and no account is needed. Both simulators run entirely on your computer and send nothing anywhere.</p>
@@ -40,18 +40,21 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; 
 
 <h3>The controls</h3>
 <div class="scroll">
-<table>
-<tr><th>Sutra rows</th><td>One row for each of the 29. Click a name to switch it fully on or off, or set its strength from 0 to 100.</td></tr>
+<table data-page="vedic-sutra-simulator.html">
+<tr><th class="part">Sutra rows</th><td>One row for each of the 29. Click a name to switch it fully on or off, or set its strength from 0 to 100.</td></tr>
 <tr><th>ALL ON</th><td>Sets all 29 to 100% and starts the vortex and the drive if they are at 0.</td></tr>
 <tr><th>ALL OFF</th><td>Sets every sutra, the vortex and the drive to 0 and puts the field back at its seed.</td></tr>
-<tr><th>Presets</th><td>Named sets of sutras that work well together, such as S9 &middot; S11 &middot; S29.</td></tr>
+<tr><th>PRESETS</th><td>Named sets of sutras that work well together, such as S9 &middot; S11 &middot; S29.</td></tr>
 <tr><th>SERIES, PARALLEL, CONCURRENT</th><td>How the chosen sutras are combined. SERIES: one after another. PARALLEL: each from the same field, their changes added. CONCURRENT: each at half strength, through the list and then back in reverse order.</td></tr>
 <tr><th>Glide (steps)</th><td>How many steps a change takes to come in. A new setting comes in by an equal share each step until it is at full strength.</td></tr>
 <tr><th>vortex &omega;, drive, B field, dielectric, polarise</th><td>The strengths of the stages that run around the sutras.</td></tr>
+<tr><th>VORTEX</th><td>Reverses the vortex. If it is at 0, starts it at 3.</td></tr>
 <tr><th>PAUSE, RESET</th><td>Stop and resume the steps, or return to the seed.</td></tr>
 <tr><th>LATTICE, FIELDS, CHARTS</th><td>Show or hide the currents and flux on the surface, the field lines around it, and the charts.</td></tr>
+<tr><th>Zoom, DRAWING GAINS</th><td>How large the picture is, and how far each part of the field moves the drawn surface. None of these changes the calculation.</td></tr>
 <tr><th>EXPORT STEP</th><td>Saves the last step as a JSON file holding every exact value needed to replay it.</td></tr>
 <tr><th>AUDIT 29 EXACT</th><td>Saves a JSON file that shows, for each of the 29 methods on three test fields, the operands it read, the terms its method gave, how far it moved the field, and the two statements checked: at strength 0 it changes nothing, and at full strength it keeps the field's energy.</td></tr>
+<tr><th>FULL, PRIMARY, LOCAL</th><td>What the small graph of the sutras shows: all 29, the 16 main ones, or the one you click and its neighbours.</td></tr>
 <tr><th>PROOF</th><td>Runs the same statements on the test fields and writes the results to the event log.</td></tr>
 </table>
 </div>
@@ -72,23 +75,40 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; 
 </ul>
 
 <h2>Faraday Cell</h2>
-<p>A liquid in a circular cell is shaken vertically and its surface forms standing waves. This simulator solves the three-dimensional nonlinear Navier&ndash;Stokes equations for an incompressible Newtonian liquid with a free surface, a pinned rim and a no-slip floor and wall. Diameter, depth, density, viscosity, surface tension, gravity and the drive are entered in SI units.</p>
+<p>A stone basin of liquid is shaken up and down, and waves form on its surface. This simulator solves the three-dimensional nonlinear Navier&ndash;Stokes equations for an incompressible Newtonian liquid with a free surface, a pinned rim and a no-slip floor and wall. The page is headed <em>Cymatica, Stone Basin Studio</em>.</p>
 
-<h3>Using it</h3>
-<ul>
-<li>The page draws the initial surface at time 0 and then starts the solver. <strong>Pause</strong> keeps the computed state; <strong>Reset</strong> returns to the initial condition and waits for <strong>Run</strong>.</li>
-<li>Drag to orbit, scroll to zoom. <strong>Top view</strong> and <strong>3D view</strong> move the camera.</li>
-<li>The vertical scale starts at 5000&times; because the default displacement is microscopic next to the cell's diameter. Choose 1&times; for true scale. The scale changes only the drawing.</li>
-<li>The sand-coloured particles are passive tracers carried by the computed velocity. They are not a model of sediment.</li>
-<li>The physical clock and the measured wall time are both shown. The solver is not real-time at its accuracy grid: a millisecond of liquid time can take many seconds to compute.</li>
-</ul>
+<h3>What you see at the start</h3>
+<p>The page starts by itself: pure water at 20&nbsp;&deg;C, 5&nbsp;mm deep, in a granite basin 30&nbsp;mm across, shaken at 4,392&nbsp;Hz with a peak displacement of 3&nbsp;&micro;m. The surface starts at rest in a shape 0.1&nbsp;&micro;m high, and its height is drawn 100 times larger than it is.</p>
+<p>The starting grid is coarse, 12 &times; 24 &times; 8 cells, so that it runs at once. The waves at 4,392&nbsp;Hz are 0.46&nbsp;mm long, too short for that grid, and the page says so under <strong>Numerical grid</strong>. For waves the grid can resolve, enter a lower frequency, such as 60&nbsp;Hz, and choose <strong>Automatic physical grid</strong>.</p>
+
+<h3>The controls</h3>
+<div class="scroll">
+<table data-page="faraday-cell.html">
+<tr><th>RESTART, PAUSE</th><td>RESTART goes back to the starting surface and runs. PAUSE holds the computed state, and the same button, now RESUME, carries on from it.</td></tr>
+<tr><th>REFRESH LIQUID</th><td>Goes back to the starting surface with the values you entered. A paused run stays paused.</td></tr>
+<tr><th>Frequency, Whole-cup peak displacement</th><td>How the basin is shaken: 5 to 300,000&nbsp;Hz and 0.01 to 10,000&nbsp;&micro;m. The peak acceleration this gives is shown below them. A change starts the run again.</td></tr>
+<tr><th>Liquid medium, Liquid depth, Temperature, Salinity</th><td>Pure water, two strengths of salt water, or 20% glycerol in water. Density, viscosity and surface tension follow from the liquid, its temperature and its salinity.</td></tr>
+<tr><th>Surface tension, Dynamic viscosity</th><td>Move either to set it yourself. It stays there until you change the liquid, its temperature or its salinity.</td></tr>
+<tr><th>Inner diameter</th><td>The width of the liquid.</td></tr>
+<tr><th>Vessel stone, Wall thickness, Base thickness</th><td>How the basin looks. It is rigid, so these do not change the flow.</td></tr>
+<tr><th>TOP, 3D, MICRO</th><td>Three views of the same surface. In 3D, drag to turn it and scroll to zoom. MICRO magnifies the surface, and Microscope field sets how much of it you see.</td></tr>
+<tr><th>Render density, Height gain, Colour scale</th><td>How sharp the picture is, how many times taller the waves are drawn, and the height that gets full colour. A height gain of 1 is true scale. None of these changes the calculation.</td></tr>
+<tr><th>Surface, Flow tracers, Velocity</th><td>Show or hide the surface, particles carried by the computed velocity, and arrows of that velocity. The particles are not a model of sand or sediment.</td></tr>
+<tr><th>EXPORT VIEW</th><td>Saves the view as a picture of 3840 &times; 3840 pixels.</td></tr>
+<tr><th>Grid resolution</th><td>An automatic grid, three fixed ones, or your own. The automatic grid is sized to work out a wave with the starting surface's symmetry to within 1%. If that needs more than 250,000 cells it refuses and shows the numbers.</td></tr>
+<tr><th>Solver engine, Solver threads</th><td>The solver in C++ compiled to WebAssembly, or in JavaScript, and how many processor cores share it.</td></tr>
+<tr><th>Initial mode m, Initial height, Gravity</th><td>The shape and height of the starting surface, and the gravity.</td></tr>
+<tr><th>State + polynomial coefficients</th><td>The numbers behind the picture, and a button that saves the exact coefficients.</td></tr>
+<tr><th>PLAY RECORDING, LIVE VIEW</th><td>Plays the frames computed so far over 8 seconds, and returns to the latest one.</td></tr>
+</table>
+</div>
 
 <h3>What it is, and what it is not</h3>
 <ul>
-<li>It solves the full nonlinear equations on a finite grid. The page sizes the grid so the seeded mode is resolved to within 1% and refuses, with the numbers, when no grid of at most 250,000 cells can do that.</li>
-<li>The surface is single-valued. There are no jets, droplets, air entrainment or overturning waves; the solver stops and says so when the surface would break.</li>
-<li>It has not been compared with an experiment or with another published code. Its internal checks show the arithmetic is consistent; they do not validate it against the physical world.</li>
-<li>A few apparatus figures, such as cell diameters, are quoted from a published paper (see <a href="THIRD-PARTY-NOTICES.txt">Sources and notices</a>). They do not drive the solver. This build carries no pattern atlas.</li>
+<li>It solves the full nonlinear equations on a finite grid. The coefficients of the grid are worked out in exact fractions with polynomial forms of the 29 methods. The flow is then calculated in double precision.</li>
+<li>It is much slower than the liquid. The computed time and the milliseconds each step takes are shown under the picture. One millisecond of liquid can take a minute or more on a fine grid.</li>
+<li>The surface has one height at each point. There are no jets, droplets, trapped air or overturning waves, and the solver stops and says so if the surface reaches the floor.</li>
+<li>It has not been compared with an experiment or with another published code. Its internal checks show that the arithmetic is consistent. They do not show that it matches the physical world.</li>
 </ul>
 
 <h2>Requirements</h2>
@@ -104,7 +124,7 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; 
 <tr><th>Nothing moves</th><td>The file is open in a preview, not a browser. Open it in Chrome, Edge, Firefox or Safari.</td></tr>
 <tr><th>The picture is blank</th><td>WebGL2 is off or unavailable. Turn on hardware acceleration in the browser's settings, or try another browser.</td></tr>
 <tr><th>The Vedic simulator steps slowly with many sutras on</th><td>Exact arithmetic grows with every step. Use a preset, or press RESET to return to the seed.</td></tr>
-<tr><th>The Faraday clock barely advances</th><td>That is the cost of the accuracy grid. Leave it running; the wall time and the physical time are both shown.</td></tr>
+<tr><th>The Faraday clock barely advances</th><td>That is the cost of a fine grid. Leave it running, choose a coarser grid under Grid resolution, or raise Solver threads.</td></tr>
 </table>
 </div>
 </main>

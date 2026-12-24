@@ -1,4 +1,4 @@
-QuanQonscious Simulation Suite 1.0.2
+QuanQonscious Simulation Suite 1.0.3
 Sources and notices
 
 This file records where the material in this package comes from. It is a
@@ -21,7 +21,7 @@ The 29 methods are those of:
 
 The simulator implements the mathematical methods and uses the sutras'
 names. It reproduces no passage of the book. Worked examples used to check
-the methods were taken from:
+the methods were taken from that book and from:
 
   Rajesh Kumar Thakur, "Advanced Vedic Mathematics", Rupa, 2019.
 
@@ -34,15 +34,31 @@ this package. Errors found in the printed examples were corrected before use.
 The equations solved are the incompressible Navier-Stokes equations with a
 free surface. They are standard physics and belong to no one.
 
-The page quotes a small number of reported facts from:
+Density, viscosity and surface tension of water and salt water are calculated
+from published formulas:
+
+  Density: F. J. Millero and A. Poisson, 1981, the international equation of
+  state of seawater (EOS-80).
+  Viscosity: IAPWS, 2008, for water. M. H. Sharqawy, J. H. Lienhard and
+  S. M. Zubair, 2010, for the effect of salt.
+  Surface tension: IAPWS, 2014, for water. K. G. Nayar, D. Panchanathan,
+  G. H. McKinley and J. H. Lienhard, 2014, for the effect of salt.
+
+"20% glycerol-water" is set as fixed ratios to pure water at the same
+temperature: density 1.046, viscosity 1.93, surface tension 0.925. No source
+is recorded for these three numbers.
+
+The page's code also names ring shapes from Alexander Thom's classification of
+stone circles, and holds a small number of reported facts from:
 
   Merlin Sheldrake and Rupert Sheldrake, "Determinants of Faraday Wave-Patterns
   in Water Samples Oscillated Vertically at a Range of Frequencies from 50-200
   Hz", WATER 9, 2017. DOI 10.14294/WATER.2017.6
 
-What is quoted: the three cell diameters, the range of drive voltages, and
-the pattern symmetries the paper reports at a few named frequencies. These
-are cited facts. No photograph, figure or text of the paper is included.
+Those facts are the three cell diameters, the range of drive voltages, and
+the pattern symmetries the paper reports at a few named frequencies. The page
+does not show them and the solver does not use them. No photograph, figure or
+text of the paper is included.
 
 What is NOT in this package: the project's development version also holds a
 pattern atlas, a table of about 600 entries measured from the paper's
