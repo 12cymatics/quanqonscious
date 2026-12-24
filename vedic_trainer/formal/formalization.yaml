@@ -9,7 +9,7 @@ project:
   description: >-
     Comparator-checked statements about the exact-rational kernel and auxiliary
     losses of vedic_trainer, transcribed from its Python into Lean.
-  license: "Apache-2.0"
+  license: "Proprietary"
 
 sources:
   # The "papers" here are the Python modules the trusted definitions transcribe.

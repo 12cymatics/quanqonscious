@@ -324,4 +324,5 @@ vedic_trainer/
 
 ## License
 
-Apache-2.0 (see top-level LICENSE).
+Not open source: see `LICENSE.txt` in the root of the repository. The SCAN task
+files keep their own licence, `vedic/eval/data/scan/LICENSE`.

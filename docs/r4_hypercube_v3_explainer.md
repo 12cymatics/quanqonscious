@@ -1,4 +1,3 @@
-<!-- SPDX-License-Identifier: Apache-2.0 -->
 # R4 Hypercube v3 — Sutra Mode Formulas and Benchmarks
 
 ## Overview
