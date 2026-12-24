@@ -1,12 +1,16 @@
 name: Faraday browser execution
 on:
   push:
+    branches: ['codex/create-github-repository-for-pcfe-v3.0']
     paths: ['dns/**', 'faraday/**', 'faraday-cell/**', 'faraday-cell.zip', 'boundary/**', 'fsi/**', 'cymatic.html', 'package.json', 'package-lock.json', '.github/workflows/faraday-browser.yml']
   pull_request:
     paths: ['dns/**', 'faraday/**', 'faraday-cell/**', 'faraday-cell.zip', 'boundary/**', 'fsi/**', 'cymatic.html', 'package.json', 'package-lock.json', '.github/workflows/faraday-browser.yml']
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   browser:
     name: Browser execution in ${{ matrix.tree }}
