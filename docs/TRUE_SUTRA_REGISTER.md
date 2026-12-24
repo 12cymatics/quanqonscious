@@ -44,8 +44,21 @@ list without a worked method. The 1992 edition works both, as recorded below.
 
 - `vedic_book.py` holds each sutra's primary application.
 - `true_sutras.py` holds every application listed here.
-- `tests/test_vedic_book_cross.py` checks that the two agree wherever they
-  implement the same application.
+- `BOOK.terms` in `vedic_v18.51.1_exact_phi.html` (version 18.52.0) holds the
+  simulator's copy of the primary applications.
+- `docs/book_worked_examples.json` holds 396 of the book's worked examples,
+  each with its page in the 1992 edition and the answer the book gives.
+- `tests/test_book_worked_examples.py` runs them through `vedic_book.py` and
+  `true_sutras.py`, and `tools/check_exact_phi_book.mjs` runs them through the
+  simulator.
+- `tests/test_vedic_book_cross.py` checks that `vedic_book.py` and
+  `true_sutras.py` agree wherever they implement the same application.
+
+## Roots
+
+An equation rule gives a value of x only if no denominator of the equation is
+zero there. It refuses when none is left, and when the equation is an identity.
+This applies to S4.5, S5.3 to S5.6, S13 and US9.1.
 
 ---
 
@@ -128,7 +141,9 @@ Ch. 12, OCR 10624-11356. There are six meanings:
 4. N₁/D₁ = N₂/D₂ with N₁ + N₂ = D₁ + D₂, up to a numerical factor: equate
    that sum to 0. Example: (2x+9)/(2x+7) = (2x+7)/(2x+9) gives x = −4.
 5. The quadratic case of 4: when also N₁ − D₁ = N₂ − D₂, the difference set to
-   0 gives the second root.
+   0 gives the second root. Example: (3x+4)/(6x+7) = (5x+6)/(2x+3) gives
+   x = −5/4 and x = −1. When D₁ + D₂ = r(N₁ + N₂), the second root comes from
+   r·N₁ − D₁ = 0, because N₁D₂ − N₂D₁ = (N₁ + N₂)(r·N₁ − D₁).
 6. 1/D₁ + 1/D₂ = 1/D₃ + 1/D₄ with D₁ + D₂ = D₃ + D₄: equate that sum to 0.
    Example: 1/(x−7) + 1/(x−9) = 1/(x−6) + 1/(x−10) gives x = 8. Disguised
    forms are first brought to this shape by transposing, by dividing out
@@ -161,11 +176,22 @@ subtract to 22(x + y) = 22. So x − y = 3, x + y = 1, x = 2 and y = −1.
 
 ### S8 Pūraṇāpūraṇābhyām — "By the completion or non-completion" (book)
 
-Ch. 18, OCR 14732-14800. Complete the square, cube or fourth power. For
-x³ + px² + qx + r = 0, set y = x + p/3; this gives y³ + Py + Q = 0. For
-example, x³ + 6x² + 11x + 6 = 0 becomes (x+2)³ − (x+2) = 0, so x + 2 ∈
-{0, 1, −1}. For the quadratic case, ax² + bx + c = a(x + b/2a)² − (b² −
-4ac)/4a.
+Ch. 18-19 (pp. 155-160), OCR 14732-14800. Complete the square, cube or fourth
+power, then factorise what is left.
+
+1. *Square:* ax² + bx + c = a(x + b/2a)² − (b² − 4ac)/4a.
+2. *Cube:* for x³ + px² + qx + r = 0, set y = x + p/3; this gives
+   y³ + Py + Q = 0. For example, x³ + 6x² + 11x + 6 = 0 becomes
+   (x+2)³ − (x+2) = 0, so x + 2 ∈ {0, 1, −1}.
+3. *Fourth power:* for x⁴ + px³ + qx² + rx + s = 0, set y = x + p/4; this gives
+   y⁴ + Py² + Qy + R = 0 with
+
+       P = q − 3p²/8
+       Q = r − pq/2 + p³/8
+       R = s − pr/4 + p²q/16 − 3p⁴/256
+
+   For example, x⁴ + 8x³ + 14x² − 8x − 15 = 0 becomes y⁴ − 10y² + 9 = 0 with
+   y = x + 2, so y ∈ {±1, ±3} and x ∈ {−1, −3, 1, −5}.
 
 ### S9 Calana-Kalanābhyām — "By sequential motion" (differential) (book)
 
@@ -176,7 +202,7 @@ plus or minus the square root of the discriminant:
 
 ### S10 Yāvadūnam — "Whatever the extent of its deficiency" (book)
 
-1. **Squaring near a base** (Ch. 32 revision of the first corollary): with
+1. **Squaring near a base** (Ch. 32, pp. 285-286, the first corollary again): with
    d = n − B, n² = (n + d) | d², where the right portion has k digits.
 2. **Cubing** (Ch. 32; OCR 23934-23960): with d = n − B,
 
@@ -216,6 +242,10 @@ with the linear factors A, B, C, D in arithmetic progression, the solution is
 2C + D = 0, i.e. 2P + L = 0. Examples: A = x+3 gives 2(x+5) + (x+6) = 0, so
 x = −16/3. A = 2x+1 with step x+1 gives 13x + 10 = 0.
 
+The difference of the two sides has the numerator (B − A)(2C + D). When the
+step B − A contains x, the step set to 0 therefore gives a second root, which
+the book does not mention: x = −1 in the second example.
+
 ### S14 Ekanyūnena Pūrveṇa — "By one less than the previous one" (book)
 
 Ch. 3, third corollary, OCR 4814-5000. Multiplication by 10ᵏ − 1 (all nines):
@@ -224,15 +254,18 @@ Ch. 3, third corollary, OCR 4814-5000. Multiplication by 10ᵏ − 1 (all nines)
    777 × 999 = 776|223.
 2. N has fewer digits: pad N with zeros to k digits and apply case 1.
 3. N has more digits: write N = E·10ᵏ + R. Then the left portion is
-   N − (E + 1) and the right portion is 10ᵏ − R (Nikhilam on R), with carry.
-   Example: 37 × 9 = 33|3.
+   N − (E + 1) and the right portion is 10ᵏ − R (Nikhilam on R). When R = 0 the
+   portions are N − E and 0. Examples: 37 × 9 = 33|3 and 20 × 9 = 18|0.
 
 ### S15 Guṇitasamuccayaḥ — "The product of the sum is equal to the sum of the product" (book)
 
 Ch. 7 end, OCR 9614-9640: Sc(product) = Π Sc(factors), where Sc is the sum
 of the coefficients. Example: (x+1)(x+2)(x+3) = x³ + 6x² + 11x + 6, and
 2·3·4 = 1 + 6 + 11 + 6 = 24. The book uses it to verify multiplications,
-divisions and factorisations, and to fill in an unknown coefficient.
+divisions and factorisations, and to fill in an unknown coefficient (pp.
+81-85): x³ + 6x² + 11x + 6 divided by x + 1 is x² + _x + 6, and
+24/2 − (1 + 6) = 5. It leaves the coefficient open when the known factors'
+sum is 0, as with x − 1 (p. 83).
 
 ### S16 Guṇakasamuccayaḥ — "The factors of the sum is equal to the sum of the factors" (book)
 
@@ -342,8 +375,12 @@ Ch. 8, OCR 9648-9760. For a homogeneous quadratic in x, y, z, …:
 
 Ch. 17, first special type (reciprocals), OCR 14140-14175. If
 x + 1/x = a + 1/a, then x = a or 1/a. Example: x + 1/x = 17/4 = 4 + 1/4 gives
-x = 4 or 1/4. The book also uses it for observing roots in simultaneous
-quadratics (Ch. 21).
+x = 4 or 1/4.
+
+The book also uses it for simultaneous quadratics (Ch. 21, pp. 169-170). For
+ax + by = m and xy = p, (ax − by)² = m² − 4abp gives ax − by, and so x and y.
+Example: 5x − y = 17 and xy = 12 give 5x + y = ±23, so (x, y) = (4, 3) or
+(−3/5, −20).
 
 ### US13 Guṇitasamuccayaḥ Samuccayaguṇitaḥ — "The product of the sum is the sum of the products" (book)
 

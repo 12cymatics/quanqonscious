@@ -1,7 +1,8 @@
 import os
 import sys
 from fractions import Fraction as F
-from itertools import product
+from itertools import combinations_with_replacement, product
+from math import isqrt
 
 import pytest
 import sympy
@@ -11,6 +12,45 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import true_sutras as T  # noqa: E402
 
 X = sympy.Symbol('x')
+
+
+def at(coeffs, x):
+    total = F(0)
+    for c in coeffs:
+        total = total * x + F(c)
+    return total
+
+
+def rational_roots(a, b, c):
+    a, b, c = F(a), F(b), F(c)
+    if a == 0:
+        return set() if b == 0 else {-c / b}
+    square = b * b - 4 * a * c
+    if square < 0:
+        return set()
+    n, d = isqrt(square.numerator), isqrt(square.denominator)
+    if n * n != square.numerator or d * d != square.denominator:
+        return set()
+    return {(-b + F(n, d)) / (2 * a), (-b - F(n, d)) / (2 * a)}
+
+
+def crossed(*terms):
+    out = [F(0)] * 3
+    for sign, p, q in terms:
+        out[0] += sign * F(p[0]) * F(q[0])
+        out[1] += sign * (F(p[0]) * F(q[1]) + F(p[1]) * F(q[0]))
+        out[2] += sign * F(p[1]) * F(q[1])
+    return out
+
+
+def answer(rule, *args):
+    try:
+        return rule(*args)
+    except ValueError:
+        return None
+
+
+BINOMIALS = [(a, b) for a in range(-2, 3) for b in range(-3, 4)]
 
 
 def repetend(n, d):
@@ -135,6 +175,81 @@ def test_s5_six_meanings_against_substitution():
     assert (x - 140) ** 3 + (x - 60) ** 3 == 2 * (x - 100) ** 3
 
 
+def test_s4_cyclic_root_is_a_root_or_is_refused():
+    found = refused = 0
+    for n1, n2, n3 in product(range(-2, 4), repeat=3):
+        for a, b, c in product(range(-3, 4), repeat=3):
+            x = answer(T.s4_cyclic_fraction_root, n1, n2, n3, a, b, c)
+            total, constant = n1 + n2 + n3, n1 * c + n2 * a + n3 * b
+            if x is None:
+                refused += 1
+                assert total == 0 or 0 in [F(-constant, total) + k for k in (a, b, c)]
+            else:
+                found += 1
+                assert F(n1) / ((x + a) * (x + b)) + F(n2) / ((x + b) * (x + c)) + F(n3) / ((x + c) * (x + a)) == 0
+    assert found and refused
+
+
+def test_s5_equal_numerators_is_a_root_or_is_refused():
+    found = refused = 0
+    for (a, b), (c, d) in product(BINOMIALS, repeat=2):
+        x = answer(T.s5_equal_numerators, a, b, c, d)
+        if x is None:
+            refused += 1
+            assert a + c == 0 or 0 in (at((a, b), F(-(b + d), a + c)), at((c, d), F(-(b + d), a + c)))
+        else:
+            found += 1
+            assert 1 / at((a, b), x) + 1 / at((c, d), x) == 0
+    assert found and refused
+
+
+def test_s5_equal_fractions_give_every_rational_root_and_no_other():
+    found = refused = 0
+    for n1, d1, n2, d2 in product(BINOMIALS, BINOMIALS, BINOMIALS[::2], BINOMIALS[1::3]):
+        above, below = [n1[i] + n2[i] for i in range(2)], [d1[i] + d2[i] for i in range(2)]
+        if above == [0, 0] or below == [0, 0] or above[0] * below[1] != above[1] * below[0]:
+            continue
+        if (0, 0) in (d1, d2):
+            continue
+        equation = crossed((1, n1, d2), (-1, n2, d1))
+        roots = answer(T.s5_fraction_equation_roots, n1, d1, n2, d2)
+        standing = {x for x in rational_roots(*equation) if at(d1, x) != 0 and at(d2, x) != 0}
+        if roots is None:
+            refused += 1
+            assert equation == [0, 0, 0] or not standing
+        else:
+            found += 1
+            assert set(roots) == standing and len(set(roots)) == len(roots)
+    assert found and refused
+
+
+def test_s5_second_root_uses_the_ratio_of_the_samuccayas():
+    assert T.s5_fraction_equation_roots((1, 0), (2, 1), (1, 2), (3, 4)) == (-1, 2)
+    assert T.s5_fraction_equation_roots((1, 0), (2, 1), (2, 3), (3, 4)) == (-1, -3)
+    for x in (F(-1), F(2)):
+        assert x / (2 * x + 1) == (x + 2) / (3 * x + 4)
+
+
+def test_s5_reciprocal_sum_is_a_root_or_is_refused():
+    fractions = [(p, p, q) for p in (1, 2) for q in range(-4, 5)]
+    found = refused = 0
+    for f1, f2, f3, f4 in product(fractions, repeat=4):
+        scaled = [F(q, p) for _, p, q in (f1, f2, f3, f4)]
+        if scaled[0] + scaled[1] != scaled[2] + scaled[3]:
+            continue
+        x = answer(T.s5_reciprocal_sums, [f1, f2], [f3, f4])
+        if x is None:
+            refused += 1
+            assert sorted(scaled[:2]) == sorted(scaled[2:]) or -(scaled[0] + scaled[1]) / 2 in [-q for q in scaled]
+        else:
+            found += 1
+            left, right = [F(1) / (x + q) for q in scaled[:2]], [F(1) / (x + q) for q in scaled[2:]]
+            assert sum(left) == sum(right) and sorted(scaled[:2]) != sorted(scaled[2:])
+    assert found and refused
+    with pytest.raises(ValueError):
+        T.s5_reciprocal_sums([(0, 1, -7), (0, 1, -9)], [(0, 1, -6), (0, 1, -10)])
+
+
 def test_s5_refuses_when_the_samuccaya_differs():
     with pytest.raises(ValueError):
         T.s5_independent_terms(7, 9, 3, 20)
@@ -157,6 +272,14 @@ def test_s6_ratio_rule():
         T.s6_solve_system([[1, 2, 3], [4, 4, 6], [7, 6, 9]], [6, 12, 18])
     with pytest.raises(ValueError):
         T.s6_solve(1, 2, 3, 2, 4, 6)
+    assert T.s6_solve(5, 0, 0, 3, 2, 8) == (0, 4) and T.s6_solve(0, 5, 0, 2, 3, 8) == (4, 0)
+    for a, b, p, c, d, q in product(range(-2, 3), repeat=6):
+        solved = answer(T.s6_solve, a, b, p, c, d, q)
+        if solved is None:
+            assert a * d == b * c or (b * q != d * p and a * q != c * p)
+        else:
+            x, y = solved
+            assert 0 in (x, y) and a * x + b * y == p and c * x + d * y == q
 
 
 def test_s7_addition_and_subtraction():
@@ -180,6 +303,49 @@ def test_s8_completion():
                                      + sympy.Rational(big_q.numerator, big_q.denominator))
     with pytest.raises(ValueError):
         T.s8_solve_cubic(0, 0, -2)
+
+
+@pytest.mark.parametrize('coefficients,roots', [
+    ((-6, 11, -6), {1, 2, 3}), ((6, 11, 6), {-3, -2, -1}), ((6, -37, 30), {1, 3, -10}), ((9, 23, 15), {-3, -1, -5}),
+    ((9, 24, 16), {-4, -1}), ((7, 14, 8), {-2, -4, -1}), ((8, 17, 10), {-2, -1, -5}), ((10, 27, 18), {-3, -6, -1})])
+def test_s8_book_cubics(coefficients, roots):
+    solved = T.s8_solve_cubic(*coefficients)
+    assert set(solved) == roots and list(solved) == sorted(roots)
+
+
+@pytest.mark.parametrize('coefficients,roots', [
+    ((4, -25, -16, 84), {-2, 2, 3, -7}), ((8, 14, -8, -15), {-1, -3, 1, -5}), ((-12, 49, -78, 40), {1, 2, 4, 5}),
+    ((16, 86, 176, 105), {-3, -5, -1, -7}), ((-16, 91, -216, 180), {3, 5, 6, 2}),
+    ((-20, 137, -382, 360), {5, 4, 2, 9})])
+def test_s8_book_biquadratics(coefficients, roots):
+    solved = T.s8_solve_biquadratic(*coefficients)
+    assert set(solved) == roots and list(solved) == sorted(roots)
+
+
+def test_s8_completed_fourth_power_is_the_same_expression():
+    for p, q, r, s in [(4, -25, -16, 84), (8, 14, -8, -15), (F(1, 2), F(-3, 7), 5, F(2, 9)), (-7, 0, 0, 1), (0, 3, -4, 5)]:
+        shift, big_p, big_q, big_r = T.s8_complete_fourth(p, q, r, s)
+        assert shift == F(p) / 4
+        for x in range(-3, 4):
+            assert at((1, 0, big_p, big_q, big_r), x + shift) == at((1, p, q, r, s), x)
+
+
+def test_s8_solves_every_equation_built_from_rational_roots():
+    values = [F(-7, 2), F(-1), F(0), F(2, 3), F(5)]
+    for count, rule in ((3, T.s8_solve_cubic), (4, T.s8_solve_biquadratic)):
+        for chosen in combinations_with_replacement(values, count):
+            expression = (F(1),)
+            for root in chosen:
+                expression = T.s3_polynomial_multiply(expression, (1, -root))
+            assert set(rule(*expression[1:])) == set(chosen)
+    for rule, coefficients in ((T.s8_solve_cubic, (0, 0, -2)), (T.s8_solve_cubic, (0, -2, 0)), (T.s8_solve_cubic, (0, 1, 0)),
+                               (T.s8_solve_biquadratic, (0, 0, 0, -2)), (T.s8_solve_biquadratic, (0, 1, 0, 0)),
+                               (T.s8_solve_biquadratic, (0, -5, 0, 5))):
+        with pytest.raises(ValueError):
+            rule(*coefficients)
+    assert T.s8_solve_biquadratic(0, -25, 0, 0) == (-5, 0, 5)
+    huge = 10 ** 40 + 7
+    assert T.s8_solve_cubic(0, -huge * huge, 0) == (-huge, 0, huge)
 
 
 def test_s9_first_differential_is_root_of_discriminant():
@@ -235,6 +401,29 @@ def test_s13_ultimate_and_twice_the_penultimate():
         T.s13_solve_binomials((1, 1), (1, 2), (1, 4), (1, 5))
 
 
+def test_s13_gives_every_rational_root_and_no_other():
+    assert T.s13_roots((2, 1), (1, 1)) == (F(-10, 13), -1)
+    assert T.s13_roots((1, 2), (0, 1)) == (F(-13, 3),)
+    found = refused = 0
+    for first, step in product(BINOMIALS, repeat=2):
+        a, b, c, d = [(first[0] + k * step[0], first[1] + k * step[1]) for k in range(4)]
+        if (0, 0) in (a, b, c, d):
+            continue
+        equation = crossed((1, c, d), (1, b, d), (-1, b, c), (-1, a, d))
+        standing = {x for x in rational_roots(*equation) if all(at(f, x) != 0 for f in (a, b, c, d))}
+        roots = answer(T.s13_roots, first, step)
+        if roots is None:
+            refused += 1
+            assert equation == [0, 0, 0] or not standing
+        else:
+            found += 1
+            assert set(roots) == standing and len(set(roots)) == len(roots)
+        ultimate = answer(T.s13_solve, first, step)
+        assert ultimate is None or ultimate in standing and at((2 * c[0] + d[0], 2 * c[1] + d[1]), ultimate) == 0
+        assert ultimate == answer(T.s13_solve_binomials, a, b, c, d)
+    assert found and refused
+
+
 def test_s14_three_cases():
     assert T.s14_multiply_by_nines(777, 3)['value'] == 777 * 999
     assert T.s14_multiply_by_nines(7, 2)['value'] == 693
@@ -245,6 +434,18 @@ def test_s14_three_cases():
             assert r['value'] == n * (10 ** k - 1)
 
 
+@pytest.mark.parametrize('n,k,left,right', [
+    *((n, 1, n - 2, 20 - n) for n in range(11, 20)), (20, 1, 18, 0), *((n, 1, n - 3, 30 - n) for n in range(21, 30)),
+    (30, 1, 27, 0), (37, 1, 33, 3), (46, 1, 41, 4), (55, 1, 49, 5), (64, 1, 57, 6), (73, 1, 65, 7), (82, 1, 73, 8),
+    (91, 1, 81, 9), (43, 1, 38, 7), (63, 1, 56, 7), (122, 1, 109, 8), (112, 2, 110, 88), (11119, 2, 11007, 81), (4599, 2, 4553, 1),
+    (15639, 2, 15482, 61), (25999, 3, 25973, 1), (777999, 4, 777921, 2001), (111011, 2, 109900, 89),
+    (1000001, 5, 999990, 99999)])
+def test_s14_book_examples_with_fewer_nines_than_digits(n, k, left, right):
+    result = T.s14_multiply_by_nines(n, k)
+    assert (result['case'], result['left'], result['right']) == (3, left, right)
+    assert result['value'] == left * 10 ** k + right == n * (10 ** k - 1)
+
+
 def test_s15_us10_us13_sum_of_coefficients():
     factors = [(1, 1), (1, 2), (1, 3)]
     assert T.s15_product_of_sums(factors) == 24
@@ -252,6 +453,28 @@ def test_s15_us10_us13_sum_of_coefficients():
     assert T.us13_verify(factors) == (24, 24, True)
     assert T.s15_check([(1, 7), (1, 9)], (1, 16, 63))
     assert not T.s15_check([(1, 7), (1, 9)], (1, 16, 64))
+
+
+def test_s15_supplies_an_unknown_coefficient():
+    assert T.s15_missing_coefficient([(1, 1), (1, None, 6)], (1, 6, 11, 6)) == 5
+    assert T.s15_missing_coefficient([(1, 1), (1, None, 12)], (1, 8, 19, 12)) == 7
+    assert T.s15_missing_coefficient([(1, 7), (1, 9)], (1, 16, None)) == 63
+    with pytest.raises(ValueError):
+        T.s15_missing_coefficient([(1, -1), (1, None, 6)], (1, -6, 11, -6))
+    for bad in [([(1, 1), (1, 2)], (1, 3, 2)), ([(1, None), (1, 2)], (1, None, 2))]:
+        with pytest.raises(ValueError):
+            T.s15_missing_coefficient(*bad)
+    for f, g in product([(1, -2), (3, 5), (2, 1, -4), (F(1, 2), 0, 7)], repeat=2):
+        whole = T.s3_polynomial_multiply(f, g)
+        for i, c in enumerate(whole):
+            assert T.s15_missing_coefficient([f, g], whole[:i] + (None,) + whole[i + 1:]) == c
+        for i, c in enumerate(g):
+            opened = [f, g[:i] + (None,) + g[i + 1:]]
+            if sum(f) == 0:
+                with pytest.raises(ValueError):
+                    T.s15_missing_coefficient(opened, whole)
+            else:
+                assert T.s15_missing_coefficient(opened, whole) == c
 
 
 def test_s16_differentials_are_sums_of_factor_products():
@@ -349,6 +572,29 @@ def test_us9_only_the_last_terms():
     assert sympy.simplify(lhs - poly(num) / poly(den)) == 0
 
 
+def test_us9_last_terms_is_a_root_or_is_refused():
+    quadratics = [(a, b, c) for a in (1, 2) for b in range(-2, 3) for c in range(-2, 3)]
+    found = refused = 0
+    for b, d in product(BINOMIALS, repeat=2):
+        if b[0] == 0 or d[0] == 0:
+            continue
+        for common, c, e in product([(1, 0), (2, 1)], range(-2, 3), range(-2, 3)):
+            above, below = T.s3_polynomial_multiply(common, b), T.s3_polynomial_multiply(common, d)
+            numerator, denominator = above[:2] + (above[2] + c,), below[:2] + (below[2] + e,)
+            x = answer(T.us9_last_terms, numerator, denominator, b, d)
+            line = (e * b[0] - c * d[0], e * b[1] - c * d[1])
+            if x is None:
+                refused += 1
+                assert line[0] == 0 or 0 in (at(d, F(-line[1], line[0])), at(denominator, F(-line[1], line[0])))
+            else:
+                found += 1
+                assert at(numerator, x) / at(denominator, x) == at(b, x) / at(d, x)
+    assert found and refused
+    for numerator, denominator in product(quadratics, repeat=2):
+        x = answer(T.us9_last_terms, numerator, denominator, (1, 1), (1, 3))
+        assert x is None or at(numerator, x) / at(denominator, x) == (x + 1) / (x + 3)
+
+
 def test_us11_alternate_elimination_and_retention():
     left, right = T.us11_factor_homogeneous(
         {('x', 'x'): 2, ('y', 'y'): 6, ('z', 'z'): 3, ('x', 'y'): 7, ('y', 'z'): 11, ('x', 'z'): 7}, ['x', 'y', 'z'])
@@ -384,3 +630,21 @@ def test_us12_mere_observation():
         assert set(T.us12_reciprocal(a - 1 / a, sign=-1)) == {a, -1 / a}
     with pytest.raises(ValueError):
         T.us12_reciprocal(F(3))
+
+
+def test_us12_simultaneous_quadratics_by_observation():
+    assert T.us12_linear_and_product(1, 1, 5, 6) == ((2, 3), (3, 2))
+    assert T.us12_linear_and_product(1, -1, 1, 6) == ((-2, -3), (3, 2))
+    assert T.us12_linear_and_product(5, -1, 17, 12) == ((F(-3, 5), -20), (4, 3))
+    assert T.us12_linear_and_product(4, -3, 7, 12) == ((F(-9, 4), F(-16, 3)), (4, 3))
+    found = 0
+    for a, b, x, y in product((-3, -1, 1, 2), (-2, 1, 5), range(-3, 4), range(-3, 4)):
+        pairs = T.us12_linear_and_product(a, b, a * x + b * y, x * y)
+        assert (x, y) in pairs and len(pairs) in (1, 2)
+        for u, v in pairs:
+            found += 1
+            assert a * u + b * v == a * x + b * y and u * v == x * y
+    assert found
+    for bad in [(1, 1, 1, 1), (1, 1, 3, 1), (0, 1, 2, 3), (1, 0, 2, 3)]:
+        with pytest.raises(ValueError):
+            T.us12_linear_and_product(*bad)
