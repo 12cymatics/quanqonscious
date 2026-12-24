@@ -1,0 +1,25 @@
+name: Instructions and paid package
+on:
+  push:
+    branches: ['codex/create-github-repository-for-pcfe-v3.0']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    name: Every check in tools/check-all.mjs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26.15.1'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install pytest
+        run: python3 -m pip install pytest==9.1.1
+      - name: Check
+        run: node tools/check-all.mjs

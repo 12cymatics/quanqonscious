@@ -288,9 +288,8 @@ class SutraExecutionPlan:
 
         This used to downgrade QUANTUM and HYBRID to CLASSICAL behind a
         `logger.warning` and return the classical answer as though the
-        requested mode had produced it -- the substitution CLAUDE.md's
-        "Refusing is not falling back" exists to prevent. The caller asked
-        for a quantum run; CLASSICAL is available to them by asking for it.
+        requested mode had produced it. The caller asked for a quantum run;
+        CLASSICAL is available to them by asking for it.
         """
         if self.context.mode in (SutraMode.QUANTUM, SutraMode.HYBRID) and not _quantum_available():
             raise RuntimeError(
