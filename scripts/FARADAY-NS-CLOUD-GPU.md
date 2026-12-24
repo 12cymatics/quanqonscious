@@ -1,8 +1,18 @@
 # Faraday waves on Google Colab and Cloud Batch
 
+## When the repository is private
+
+Both notebooks download the simulator from this repository. Once it is private they need a key that may read it. This is done once:
+
+1. Open [a new fine-grained token on GitHub](https://github.com/settings/personal-access-tokens/new?name=Colab&contents=read). Under **Repository access** choose **Only select repositories** and pick `quanqonscious`. Under **Permissions**, **Contents** must be **Read-only**. Press **Generate token** and copy it.
+2. In the Colab notebook, open **Secrets** (the key icon on the left). Add a secret named `GITHUB_KEY`, paste the token as its value and switch on **Notebook access**.
+3. Colab asks to see your GitHub account when a link on this page opens a notebook. Let it include private repositories.
+
+The key stays in your Colab account. The notebook passes it to Git for the download and writes it to no file. When it expires, make a new one and replace the value.
+
 ## Interactive Stone Basin Studio
 
-[Open the interactive Faraday GPU simulator](https://colab.research.google.com/github/12cymatics/quanqonscious/blob/b95079bf0bfc2b43e17872d0e9e7f518b3c31bd4/notebooks/faraday_ns_cloud_gpu.ipynb). Choose **Runtime → Change runtime type → T4 GPU** and press **▶** on the single cell. The first launch downloads [the pinned solver](https://github.com/12cymatics/quanqonscious/commit/eaac11af98eb889c6c976a184f8037678aa9bd33) and compiles the CUDA modules for the assigned device. When the worker loads its CUDA kernel, the notebook prints the GPU name and opens the studio below the build output.
+[Open the interactive Faraday GPU simulator](https://colab.research.google.com/github/12cymatics/quanqonscious/blob/2ec6d1e88b188bc183e03dbf2a5486add9da0718/notebooks/faraday_ns_cloud_gpu.ipynb). Choose **Runtime → Change runtime type → T4 GPU** and press **▶** on the single cell. The first launch downloads [the pinned solver](https://github.com/12cymatics/quanqonscious/commit/eaac11af98eb889c6c976a184f8037678aa9bd33) and compiles the CUDA modules for the assigned device. When the worker loads its CUDA kernel, the notebook prints the GPU name and opens the studio below the build output.
 
 Keep the notebook connected. Running the cell again starts a new basin and reuses the compiled modules in the same runtime. Save any exports first.
 
@@ -16,7 +26,7 @@ The status strip shows milliseconds per computed step and the number of steps re
 
 ## Recorded runs
 
-[Open the batch GPU notebook](https://colab.research.google.com/github/12cymatics/quanqonscious/blob/967060046e7b0597c042a0df6ba3b7ad1e0c4b2c/notebooks/faraday_ns_batch_gpu.ipynb) for a fixed-duration run with downloadable fields and reports. Choose **Runtime → Change runtime type → GPU** and **Run all**. The batch notebook loads [solver revision 35a8ea9d](https://github.com/12cymatics/quanqonscious/commit/35a8ea9db876f53df9057899266f5184abade8bf) and verifies the checkout before launch. Change `SOURCE_REF` to another full Git commit to select a different revision.
+[Open the batch GPU notebook](https://colab.research.google.com/github/12cymatics/quanqonscious/blob/2ec6d1e88b188bc183e03dbf2a5486add9da0718/notebooks/faraday_ns_batch_gpu.ipynb) for a fixed-duration run with downloadable fields and reports. Choose **Runtime → Change runtime type → GPU** and **Run all**. The batch notebook loads [solver revision 35a8ea9d](https://github.com/12cymatics/quanqonscious/commit/35a8ea9db876f53df9057899266f5184abade8bf) and verifies the checkout before launch. Change `SOURCE_REF` to another full Git commit to select a different revision.
 
 The example drives a 3 mm layer of water at 18 m/s² peak acceleration. It records 24 observations over one initial-mode period, plus the initial surface. Drag the frame slider to compare surface height at a fixed colour scale with energy and divergence. Save the ZIP before the runtime disconnects. The example grid and duration are starting values for exploring the response. Establish spatial and time convergence for any physical comparison.
 
