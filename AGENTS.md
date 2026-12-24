@@ -34,7 +34,7 @@ Open the page in a browser, use it as a buyer would, and look at the picture. In
 ## What finished means
 
 - What was asked for works in the file Daniel opens. A report, a plan, a list of faults or a row of passing checks is not the work.
-- A fault is repaired where it starts, and no place still shows it.
+- A fault is repaired where it starts, and no place still shows it. Google Colab opens Faraday Cell from the commit named in `notebooks/faraday_ns_cloud_gpu.ipynb`, so a repaired page reaches it only when that commit and the links in `scripts/FARADAY-NS-CLOUD-GPU.md` are moved.
 - `node tools/check-all.mjs` passes. It needs Node 22 or later, Python 3 with `pytest` and `sympy`, `zip`, and Chrome.
 - There is one pull request, ready to merge, with a plain title and an empty description.
 - If something needs Daniel, everything else is done, and the reply tells him in one line what is needed. That never goes in a file.
