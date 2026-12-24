@@ -119,6 +119,12 @@ def test_nothing_of_daniels_is_open_source():
     assert sorted(set(licences) - set(OTHER_PEOPLES)) == ["LICENSE.txt", "product/LICENSE.txt"], licences
 
 
+def test_daniel_keeps_all_rights():
+    words = " ".join((REPO / "LICENSE.txt").read_text(encoding="utf-8").split())
+    assert "Daniel James Elliot Meyer. All rights reserved. Nobody may use," in words
+    assert not re.search(r"hereby granted|free of charge|non-?commercial", words, re.IGNORECASE)
+
+
 def test_the_package_file_points_at_daniels_licence():
     package = json.loads((REPO / "package.json").read_text(encoding="utf-8"))
     lock = json.loads((REPO / "package-lock.json").read_text(encoding="utf-8"))["packages"][""]

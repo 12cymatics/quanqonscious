@@ -55,7 +55,7 @@ Read it there before you describe it or change it. Where two places differ, the 
 | What Stone Basin Studio solves | `dns/MODEL.md` |
 | What a buyer is told | `product/GUIDE.html`. Nothing written to sell the Suite claims more than the guide does |
 | What a buyer may do | `product/LICENSE.txt` |
-| What anyone else may do with anything here | `LICENSE.txt`. Nothing of Daniel's is open source, because an open-source licence lets others sell it: put none on a file, a folder or a package. Other people's material keeps its own licence |
+| What anyone else may do with anything here | `LICENSE.txt`: nothing, without Daniel's written permission. An open-source licence lets others sell his work, so put none on a file, a folder or a package. Other people's material keeps its own licence |
 | How a mathematical result is stated, checked and recorded | `CODEX_OPENAI_MATH.md` |
 | What is misprinted in Thakur's *Advanced Vedic Mathematics* | `docs/ADVANCED_VEDIC_MATHEMATICS_ERRATA.md` |
 
