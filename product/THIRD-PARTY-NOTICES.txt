@@ -1,4 +1,4 @@
-QuanQonscious Simulation Suite 1.1.0
+QuanQonscious Simulation Suite 1.2.0
 Sources and notices
 
 This file records where the material in this package comes from. It is a
@@ -34,13 +34,15 @@ The 29 methods are those of:
   Jagadguru Swami Sri Bharati Krishna Tirthaji Maharaja,
   "Vedic Mathematics", ed. V. S. Agrawala, Motilal Banarsidass, 1965.
 
-The simulator implements the mathematical methods and uses the sutras'
-names. It reproduces no passage of the book. Worked examples used to check
-the methods were taken from that book and from:
+The simulator implements the mathematical methods. For each of the 29 it shows
+the name, its short English meaning, and one worked example from the book, as
+numbers and equations, with its page. It reproduces no passage of the book.
+More worked examples, used to check the methods, were taken from that book and
+from:
 
   Rajesh Kumar Thakur, "Advanced Vedic Mathematics", Rupa, 2019.
 
-Those examples are used in the project's own checks, which are not part of
+Those are used in the project's own checks, which are not part of
 this package. Errors found in the printed examples were corrected before use.
 
 

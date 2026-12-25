@@ -116,7 +116,7 @@ The earlier R2/R4 product comparison is a separate project benchmark. This feedb
 
 ## Source provenance
 
-- The field kernel is the November 17 source `vedic_v18.51.1_exact_phi.html`, internally version 18.52.0, pinned by SHA-256 in each execution record.
+- The field kernel is the November 17 source `vedic_v18.51.1_exact_phi.html`, internally version 18.52.0, pinned by SHA-256 in each execution record. Version 18.55.0, of December 25, gives the same 36 trajectories, value for value; the notebook pins that one.
 - The circuit, Hamiltonian and intended feedback expression are recovered from `vedic_v21 4.html`, uploaded April 18. Version numbering alone does not establish recency.
 - `source_audit/hybrid_lineage_audit.json` records the source decisions, reconstruction provenance and changes. `source_audit/april_ansatz_source_excerpt.json` preserves the previously retrieved circuit/Hamiltonian/feedback section and its Library identity; that excerpt was committed at `8d21a1e` with blob `8b60af34419a8c491e85c15c3e91d1809f10fc68`.
 - Executable hashes and runtime versions belong to each actual new run. Historical measurements and their original result hash are isolated in the recovery observation file.

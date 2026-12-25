@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const NAME = 'QuanQonscious-Simulation-Suite';
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 export const RELEASED = new Date(Date.UTC(2026, 11, 24));
 
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');

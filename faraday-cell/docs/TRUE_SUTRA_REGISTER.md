@@ -44,8 +44,8 @@ list without a worked method. The 1992 edition works both, as recorded below.
 
 - `vedic_book.py` holds each sutra's primary application.
 - `true_sutras.py` holds every application listed here.
-- `BOOK.terms` in `vedic_v18.51.1_exact_phi.html` (version 18.52.0) holds the
-  simulator's copy of the primary applications.
+- `BOOK.terms` in `vedic_v18.51.1_exact_phi.html` holds the simulator's copy of
+  the primary applications.
 - `docs/book_worked_examples.json` holds 396 of the book's worked examples,
   each with its page in the 1992 edition and the answer the book gives.
 - `tests/test_book_worked_examples.py` runs them through `vedic_book.py` and

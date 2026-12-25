@@ -26,7 +26,7 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; 
 <body>
 <main>
 <h1>QuanQonscious Simulation Suite</h1>
-<p class="lead">User guide, version 1.1.0. <a href="START-HERE.html">Back to the start page</a></p>
+<p class="lead">User guide, version 1.2.0. <a href="START-HERE.html">Back to the start page</a></p>
 
 <h2>Running it</h2>
 <p>Extract the ZIP, open the folder and open <code>START-HERE.html</code> in a desktop browser. Chrome, Edge, Firefox and Safari all work. Nothing is installed, nothing is downloaded and no account is needed. All three simulators run entirely on your computer and send nothing anywhere.</p>
@@ -94,29 +94,59 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; 
 </ul>
 
 <h2>Vedic Sutra Simulator</h2>
-<p>The simulator holds a field of 16 numbers, one on each corner of a tesseract. Every number is an exact fraction, never a rounded decimal. The 29 methods of Bharati Krishna Tirthaji's <em>Vedic Mathematics</em>, 16 sutras and 13 sub-sutras, each read their operands from the field, work their method exactly as the book does, and turn the field by the result. Around them run the magnetism, vortex and drive stages. The torus shows the field: its shape follows the field, the lines on it are the currents along the 32 edges, and the patches are the flux through the 16 cells.</p>
+<p>The simulator holds a field of 16 numbers, one on each corner of a tesseract. Every number is an exact fraction, never a rounded decimal. The 29 methods of Bharati Krishna Tirthaji's <em>Vedic Mathematics</em>, 16 sutras and 13 sub-sutras, each read their operands from the field, work their method exactly as the book does, and turn the field by the result. Around them run the magnetism, the vortex, a drive and a Navier&ndash;Stokes flow. The ring on the screen is the field after each step.</p>
 
 <h3>What you see at the start</h3>
-<p>Every sutra is off. The vortex is at 3 and the drive at 1, so currents flow from the first step. The model takes one step each second.</p>
+<p>Every sutra is off. The vortex is at 3 and the drive at 1, so currents run from the first step. The flow is at rest until you drive it. The model takes one step each second. On a wide screen the 29 are on the left and the settings and readings on the right. The button at each end of the top bar opens and closes that side. On a phone the page opens on the ring alone.</p>
+<p>To watch a sutra work, switch one on or choose a preset, then press <strong>at work</strong> beside it.</p>
+
+<h3>A sutra at work</h3>
+<p>The first tab on the right shows one of the 29 on the field as it is now: the question it takes from the field's own numbers, the answer its method gives, the angle that answer turns the field by, and how far that moves it. Below them is an example from the book, worked by the same code. A sutra that is off is shown as it would act at 100%.</p>
+
+<h3>How to read the picture</h3>
+<div class="scroll">
+<table>
+<tr><th>Shape and colour</th><td>Where the field is strong the ring swells and turns orange. Where it is weak it narrows and turns blue. The flux below pushes it in and out as well.</td></tr>
+<tr><th>Lines</th><td>The currents along the 32 edges of the tesseract, amber one way round and blue the other. A stronger current is brighter, and the light on it runs the way it flows.</td></tr>
+<tr><th>Patches</th><td>The flux through the 16 cells between the lines, rose when it turns one way and green when it turns the other.</td></tr>
+<tr><th>Bright points</th><td>The 16 corners, brighter where more of the field is.</td></tr>
+<tr><th>Violet sparks</th><td>Edges at whose two ends the magnetic field points in nearly opposite directions.</td></tr>
+<tr><th>Threads</th><td>The Navier&ndash;Stokes flow, when it is driven. Each thread is carried along by it, and its tail shows where it has just been. The brighter threads are the faster ones.</td></tr>
+<tr><th>Fine gold line</th><td>The middle one of the tesseract's five layers, where the magnetism is zero.</td></tr>
+<tr><th>Haze</th><td>The pressure of the magnetic field around the ring. It glows where the pressure is high, and it bends the view through it. On the flat plane through the ring, blue is magnetic energy and orange electric.</td></tr>
+</table>
+</div>
+
+<h3>The Navier&ndash;Stokes flow</h3>
+<p>A fluid can run along the 32 edges of the tesseract and carry the field with it. It follows the incompressible Navier&ndash;Stokes equations: it turns, it is held together by pressure, viscosity slows it, and nothing enters or leaves it at any of the 16 corners. Each step solves its equations exactly, in the same arithmetic as everything else.</p>
+<p>To see it, choose the preset <strong>S9 &middot; S11 &middot; S29 &middot; Navier&ndash;Stokes flow</strong>, or move <strong>flow drive</strong> in the Field tab. The vortex is what pushes the fluid, so with the vortex at 0 nothing drives it. Set the flow drive back to 0 and the viscosity brings the fluid slowly to rest. The Readings tab gives its energy, its speed, its pressure and how many times faster than it runs the threads are drawn.</p>
+<p>This is a flow on the tesseract itself, where every edge is one unit long. It is not a real liquid in a vessel. For that, use Faraday Cell or Stone Basin Studio.</p>
 
 <h3>The controls</h3>
 <div class="scroll">
 <table data-page="vedic-sutra-simulator.html">
-<tr><th class="part">Sutra rows</th><td>One row for each of the 29. Click a name to switch it fully on or off, or set its strength from 0 to 100.</td></tr>
+<tr><th class="part">Sutra rows</th><td>One row for each of the 29. Click a name to switch it fully on or off, or set its strength from 0 to 100. <strong>at work</strong> shows it on the right.</td></tr>
 <tr><th>ALL ON</th><td>Sets all 29 to 100% and starts the vortex and the drive if they are at 0.</td></tr>
-<tr><th>ALL OFF</th><td>Sets every sutra, the vortex and the drive to 0 and puts the field back at its seed.</td></tr>
-<tr><th>PRESETS</th><td>Named sets of sutras that work well together, such as S9 &middot; S11 &middot; S29.</td></tr>
+<tr><th>ALL OFF</th><td>Sets every sutra, the vortex and both drives to 0 and puts the field back at its seed.</td></tr>
+<tr><th>Presets</th><td>Sets of sutras that work well together, such as S9 &middot; S11 &middot; S29. Each starts from the seed.</td></tr>
 <tr><th>SERIES, PARALLEL, CONCURRENT</th><td>How the chosen sutras are combined. SERIES: one after another. PARALLEL: each from the same field, their changes added. CONCURRENT: each at half strength, through the list and then back in reverse order.</td></tr>
-<tr><th>Glide (steps)</th><td>How many steps a change takes to come in. A new setting comes in by an equal share each step until it is at full strength.</td></tr>
-<tr><th>vortex &omega;, drive, B field, dielectric, polarise</th><td>The strengths of the stages that run around the sutras.</td></tr>
-<tr><th>VORTEX</th><td>Reverses the vortex. If it is at 0, starts it at 3.</td></tr>
-<tr><th>PAUSE, RESET</th><td>Stop and resume the steps, or return to the seed.</td></tr>
-<tr><th>LATTICE, FIELDS, CHARTS</th><td>Show or hide the currents and flux on the surface, the field lines around it, and the charts.</td></tr>
-<tr><th>Zoom, DRAWING GAINS</th><td>How large the picture is, and how far each part of the field moves the drawn surface. None of these changes the calculation.</td></tr>
-<tr><th>EXPORT STEP</th><td>Saves the last step as a JSON file holding every exact value needed to replay it.</td></tr>
-<tr><th>AUDIT 29 EXACT</th><td>Saves a JSON file that shows, for each of the 29 methods on three test fields, the operands it read, the terms its method gave, how far it moved the field, and the two statements checked: at strength 0 it changes nothing, and at full strength it keeps the field's energy.</td></tr>
+<tr><th>PAUSE, STEP, RESET</th><td>PAUSE holds the run, and the same button, now RUN, carries on. STEP takes one step and stops. RESET returns to the seed. The space bar pauses and runs, and the full stop steps.</td></tr>
+<tr><th>1 step/s</th><td>The pace: half a step, 1, 2 or 4 steps a second.</td></tr>
+<tr><th>LATTICE, FLOW, FIELDS, CHARTS, GRID</th><td>Show or hide the currents and flux on the ring, the threads of the flow, the haze and plane around it, the charts, and the flux grid. FLOW is there only while there is a flow. The flux grid is the ring cut open and laid flat, with every current and flux as an arrow and the flow running through it. Drag it where you like. The keys are L, N, F, C and G.</td></tr>
+<tr><th>AUDITING</th><td>The badge over the picture. It says AUDITING while the checks are being worked out and FAITHFUL when they hold. Click it for the list of the parts of the picture.</td></tr>
+<tr><th>SAVE PICTURE, FULL SCREEN</th><td>Saves the view as a picture of 3840 &times; 2160 pixels, or fills the screen with the page. On a narrow screen both are in the Drawing tab. P saves the picture too.</td></tr>
+<tr><th>Sūtra, Field, Readings, Drawing, Record</th><td>The five tabs on the right: one sutra at work, what the field starts from and what runs around it, the numbers of the last step, how the picture is drawn, and the files.</td></tr>
 <tr><th>FULL, PRIMARY, LOCAL</th><td>What the small graph of the sutras shows: all 29, the 16 main ones, or the one you click and its neighbours.</td></tr>
-<tr><th>PROOF</th><td>Runs the same statements on the test fields and writes the results to the event log.</td></tr>
+<tr><th>Seed, START FROM THIS SEED</th><td>Four whole numbers from &minus;20 to 20. The 16 numbers of the field are built from them. <strong>3 4 5 6</strong> puts the first seed back.</td></tr>
+<tr><th>vortex &omega;, drive, B field, dielectric, polarise</th><td>The strengths of the stages that run around the sutras.</td></tr>
+<tr><th>flow drive, viscosity ν</th><td>How hard the vortex pushes the fluid, from 0 to 4, and how thick the fluid is, from 1/64 to 1.</td></tr>
+<tr><th>VORTEX</th><td>Reverses the vortex. If it is at 0, starts it at 3.</td></tr>
+<tr><th>Glide</th><td>How many steps a change takes to come in. A new setting comes in by an equal share each step until it is at full strength.</td></tr>
+<tr><th>Zoom, Drawing gains, STARTING GAINS</th><td>How large the picture is, and how far each part of the field moves the drawn surface. STARTING GAINS puts them back. None of these changes the calculation. Drag the picture to turn it, and scroll or pinch to zoom.</td></tr>
+<tr><th>EXPORT STEP</th><td>Saves the last step as a JSON file holding every exact value needed to replay it.</td></tr>
+<tr><th>CHECK A STEP FILE</th><td>Reads a file saved with EXPORT STEP, calculates that step again from the numbers in it, and says whether every part comes out the same, bit for bit. You can also drop the file on the page.</td></tr>
+<tr><th>AUDIT 29 EXACT</th><td>Saves a JSON file that shows, for each of the 29 methods on three test fields, the operands it read, the terms its method gave, how far it moved the field, and the two statements checked: at strength 0 it changes nothing, and at full strength it keeps the field's energy.</td></tr>
+<tr><th>PROOF</th><td>Runs the same statements on the test fields and writes the results to the log below it.</td></tr>
 </table>
 </div>
 
@@ -126,9 +156,14 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; 
 <h3>The FAITHFUL badge</h3>
 <p>The badge reads FAITHFUL only while every part of the picture is drawn from the exact state and every check of that state holds. If any check fails the badge says so and the part it covers is withheld instead of being drawn wrongly.</p>
 
+<h3>Long runs</h3>
+<p>The numbers grow longer with every step, so each step costs a little more than the last. To keep the pace, the page works a second copy of the run ahead of time with numbers twice as long, and changes over to it when the first runs out. On the computer this was measured on, a run with no sutra on kept one step a second for more than an hour. With all 29 on in PARALLEL and the flow driven at 4, about the heaviest settings there are, it did so for the first fifteen minutes.</p>
+<p>In the end a step takes longer than its second, and now and then the run waits for the second copy to catch up. The line under the badge then says how far it has got. Nothing is ever rounded to save time. RESET starts afresh from the seed.</p>
+
 <h3>What it is, and what it is not</h3>
 <ul>
-<li>It is an exact mathematical model. The arithmetic is exact fractions up to 4096 bits, then intervals that are guaranteed to contain the true value.</li>
+<li>It is an exact mathematical model. The arithmetic is exact fractions up to 4096 bits, then intervals that are guaranteed to contain the true value. A step is shown only when each of its 16 numbers is certain to 208 bits, about 62 decimal places.</li>
+<li>The same seed and the same settings give the same numbers every time.</li>
 <li>The 29 methods follow the book and are checked against worked examples from it.</li>
 <li>Each term a method gives turns the same pairs of corners, so what reaches the field from a method is one angle, the sum of its terms' angles. The methods differ in how that angle is worked out, not in the kind of turn. Terms of opposite sign cancel.</li>
 <li>The words magnetism, vortex, flux and current name parts of this model. It is not a simulation of a physical magnet or of any laboratory apparatus, and it has not been compared with an experiment.</li>
@@ -184,7 +219,7 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; 
 <table>
 <tr><th>Nothing moves</th><td>The file is open in a preview, not a browser. Open it in Chrome, Edge, Firefox or Safari.</td></tr>
 <tr><th>The picture is blank</th><td>WebGL2 is off or unavailable. Turn on hardware acceleration in the browser's settings, or try another browser.</td></tr>
-<tr><th>The Vedic simulator steps slowly with many sutras on</th><td>Exact arithmetic grows with every step. Use a preset, or press RESET to return to the seed.</td></tr>
+<tr><th>The Vedic simulator slows down in a long run</th><td>Its exact numbers grow longer with every step. Set the pace to 1 step/s, switch some sutras off, or press RESET to return to the seed.</td></tr>
 <tr><th>Faraday Cell is slow</th><td>Choose <strong>eightfold</strong> and <strong>standard grid</strong>, a smaller cup or a lower frequency. Turn on hardware acceleration in the browser's settings, so that the graphics chip does the work.</td></tr>
 <tr><th>Faraday Cell says the plate is too thin, or the liquid was thrown clear</th><td>Press the button it offers, choose gentler waves, or let the driver find its own strength. Then press Settle &amp; restart.</td></tr>
 <tr><th>The clock in Stone Basin Studio barely advances</th><td>That is the cost of a fine grid. Leave it running, choose a coarser grid under Grid resolution, or raise Solver threads.</td></tr>
