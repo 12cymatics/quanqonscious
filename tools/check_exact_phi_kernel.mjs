@@ -1,57 +1,9 @@
-/* Gate for the exact kernel inside vedic_v18.51.1_exact_phi.html.
-
-   The kernel is not copied here. KERNEL_FACTORY is sliced out of the page and
-   evaluated, so there is one copy of the formulas and nothing that can drift
-   from it. Where a statement can be checked against something the kernel did
-   not compute, it is: the 29 formulas and GRVQ against
-   tools/vedic_reference.py, a separate transcription of the formulas
-   in Python's exact Fraction; reduced fractions against a
-   Euclid written here; the certified arithmetic in bare BigInt arithmetic;
-   the TGCR geometry, the stages and the couplings recomputed here from their
-   definitions. Where a run carries the field in certified intervals, an
-   identity recomputed here is checked to the width of the intervals: the
-   two enclosures must overlap and each be narrower than 2^-200 of the value.
-
-   What it holds the page to:
-     self-tests         every one of runSelfTests passes
-     canonical Q        Q.mk reduces by the true gcd, dyadic or not
-     storage            storeQ returns the value it is given: nothing is rounded
-     certified Q        beyond 4096 bits a value is an interval that contains
-                        it; every operation's interval contains the exact
-                        result; an undecided decision is refused, never
-                        guessed, and is decided by replaying at more bits
-     refusal            an operand or strength outside its domain throws
-     formulas           each of the 29 equals the reference exactly, at its
-                        default and its extreme operands, at two gains and
-                        several times, on exact states of every sign, with
-                        no limit on exact size, and refuses exactly where the
-                        reference divides by zero; the shipped intervals
-                        contain every exact result; GRVQ's increment and
-                        MSTVQ's B likewise
-     statements         every statement the sutra channel decides holds on
-                        the corpus and on a run
-     couplings          lambda is inverse psi; each GRVQ feed moves exactly
-                        its lambda by GRVQ x its sutra's alpha; MSTVQ's
-                        feedback; kappa
-     stages             the magnetism, MSTVQ, TGCR and ZPE rotations keep
-                        the energy exactly; ZPE adds only its source; the
-                        TGCR geometry recomputed by walking faces
-     step export        an exported step replays bit for bit from its file
-     the formula        calculated once at the settings, put in over the
-                        glide in equal shares, then none applied; the
-                        energy then does not move
-     glide              each strength rises in equal steps from where it
-                        stood to its setting over the glide, then holds
-     modes              the mode identities decide and pass
-     Maya, magnetism, torus, sources, parameters
-
-   Run: node tools/check_exact_phi_kernel.mjs
-*/
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import vm from 'node:vm';
+import { MessageChannel, Worker } from 'node:worker_threads';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PAGE = join(ROOT, 'vedic_v18.51.1_exact_phi.html');
@@ -83,7 +35,7 @@ const rnd = bits => {
 };
 const euclid = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) [a, b] = [b, a % b]; return a; };
 const X = A4;
-const PARAMS = (o = {}) => ({ dt: X.fromQ(Q.mk(1n, 64n)), dielectricScale: X.fromQ(Q.mk(1n, 8n)), coherence: Q.mk(1n, 4n),
+const PARAMS = (o = {}) => ({ flowNu: X.fromQ(Q.mk(1n, 4n)), flowDrive: X.ZERO, dt: X.fromQ(Q.mk(1n, 64n)), dielectricScale: X.fromQ(Q.mk(1n, 8n)), coherence: Q.mk(1n, 4n),
   appliedH: X.fromQ(Q.mk(1n, 64n)), mstvq: X.fromQ(Q.mk(1n, 128n)),
   tgcr: X.fromQ(Q.mk(1n, 256n)), zpe: X.fromQ(Q.mk(1n, 512n)), zpeSource: X.ZERO,
   geoD: X.fromQ(Q.mk(1n, 16n)), geoM: X.fromQ(Q.mk(1n, 8n)), geoP: X.fromQ(Q.mk(1n, 128n)),
@@ -329,7 +281,6 @@ section('the 29 formulas against an independent transcription');
      `${cases.length} applications (${states.length} fields x 29 methods, two strengths, two gains, four times): ${agree} are the reference's exact field (${exactAlso} exact outright, the rest certified intervals that contain it, decided at up to ${widest} bits), ${refusedBoth} refused by both`, bad.slice(0, 4).join('; '));
   const refusedIds = new Set(Object.values(refusals).flatMap(x => [...x]));
   ok([...refusedIds].every(id => id === 1 || id === 12), 'the only refusals are repetends over three digits (S1, S12)', [...refusedIds].join(','));
-  /* GRVQ's increment and MSTVQ's B on their own */
   const gcases = [], gmeta = [];
   for (let k = 0; k < 40; k++) {
     const lam = [0, 1, 2, 3].map(j => Q.mk(rnd(9) - 256n, rnd(4) + 1n));
@@ -538,7 +489,7 @@ section('step export');
     const file = JSON.parse(JSON.stringify({ frame: eng.frame, last: K.serializeLast(eng.last), psi: K.serializeState(eng.psi),
       dielectric: eng.dielectric.map(K.serializeQ), tgcrKappa: K.serializeQ(eng.tgcrKappa),
       mayaPhase: K.serializeQ(eng.mayaPhase), mayaErr: K.serializeQ(eng.mayaErr),
-      magA: eng.magA.map(K.serializeQ), magChi: eng.magChi.map(K.serializeQ) }));
+      magA: eng.magA.map(K.serializeQ), magChi: eng.magChi.map(K.serializeQ), flow: eng.flow.map(K.serializeQ) }));
     const L = file.last, where = `${mode} ${ids}, step 2`;
     let same = false, why = '';
     try {
@@ -553,7 +504,7 @@ section('step export');
       const replay = K.step({ psi: L.input.map(fromQ), dielectric: L.dielectricIn.map(fromQ),
                               energyLedger: null, frame: L.frameIn, last: null, tgcrKappa: fromQ(L.tgcrKappaIn),
                               mayaPhase: fromQ(L.mayaPhaseIn), mayaErr: fromQ(L.mayaErrIn),
-                              magA: L.magAIn.map(fromQ), magChi: L.magChiIn.map(fromQ) }, p, act, L.composition, formula, fromQ(L.formulaPart));
+                              magA: L.magAIn.map(fromQ), magChi: L.magChiIn.map(fromQ), flow: L.flowIn.map(fromQ) }, p, act, L.composition, formula, fromQ(L.formulaPart));
       same = JSON.stringify(K.serializeState(replay.psi)) === JSON.stringify(file.psi) &&
              JSON.stringify(replay.dielectric.map(K.serializeQ)) === JSON.stringify(file.dielectric) &&
              JSON.stringify(K.serializeQ(replay.tgcrKappa)) === JSON.stringify(file.tgcrKappa) &&
@@ -727,12 +678,8 @@ section('series / parallel / concurrent');
 
 section('Maya coherence flow');
 {
-  /* Everything Maya rests on is checked against values this gate computes in
-     its own fixed-point arithmetic, not the kernel's: pi by Machin, e by its
-     series, sqrt5 by Newton, sin by its series to far more terms, and the
-     layer by bisection on that independent beta. */
   const P = 600n, ONE = 1n << P;
-  const fx = q => (q.n << P) / q.d;                       /* rational -> fixed point, truncated */
+  const fx = q => (q.n << P) / q.d;
   const inQ = (x, br) => (fx(br[0]) <= x + 1n) && (x <= fx(br[1]) + 1n);
   const atanInv = x => { let s = 0n, t = ONE / x, n = 1n, sg = 1n; const x2 = x * x; while (t > 0n) { s += sg * t / n; t /= x2; n += 2n; sg = -sg; } return s; };
   const PI = 16n * atanInv(5n) - 4n * atanInv(239n);
@@ -746,8 +693,6 @@ section('Maya coherence flow');
   const mulF = (a, b) => (a * b) >> P, divF = (a, b) => (a << P) / b;
   const sinF = x => { let s = 0n, t = x; for (let k = 1n; t !== 0n; k += 2n) { s += t; t = -mulF(mulF(t, x), x) / ((k + 1n) * (k + 2n)); } return s; };
   const cosF = x => { let s = 0n, t = ONE; for (let k = 0n; t !== 0n; k += 2n) { s += t; t = -mulF(mulF(t, x), x) / ((k + 1n) * (k + 2n)); } return s; };
-  /* at 6 terms the tail is what keeps the enclosure honest; at 40 it is
-     below the grid step, so both are checked */
   let trigOk = true;
   for (const q of ['1/16', '-3/7', '22/29', '1', '-1', '5/9']) for (const n of [6, 40]) {
     const qq = Q.parse(q), t = K.trigEnclose(qq, n);
@@ -761,8 +706,6 @@ section('Maya coherence flow');
   let lo = fx(Q.mk(3n, 4n)), hi = ONE;
   for (let i = 0; i < 200; i++) { const m = (lo + hi) >> 1n; if (betaF(m) > 0n) lo = m; else hi = m; }
   ok(fx(K.MAYA_LAYER[0]) < lo && hi < fx(K.MAYA_LAYER[1]), `the layer phi* = ${(Number(lo >> (P - 50n)) / 2 ** 50).toFixed(12)} (independent bisection) lies inside the kernel's bracket`);
-  /* the flow: 400 kernel steps of the phase against the same Euler map in
-     600-bit fixed point; the distance must be within the kernel's own bound */
   let x = K.MAYA_PHASE0, err = Q.ZERO, xr = fx(K.MAYA_PHASE0), H = fx(K.MAYA_H), within = true, rising = true, below = true, Mok = true;
   let worst = 0;
   for (let s = 0; s < 400; s++) {
@@ -780,8 +723,6 @@ section('Maya coherence flow');
   ok(Q.cmp(err, Q.mk(1n, 1n << 100n)) < 0, 'and that error bound is below 2^-100');
   ok(rising && below, 'the phase rises every step and never reaches the top of the layer bracket (toward_layer)');
   ok(Mok, 'the factor stays in (1, 21/20) while the phase rises (factor_mem, factor_gt_one_iff)');
-  /* measured: 0.5131 after 400 steps, 0.7417 after 600; the S-curve of
-     dphi = beta/100 a step from 1/16 */
   ok(Q.cmp(x, Q.HALF) > 0 && Q.cmp(x, Q.mk(13n, 25n)) < 0, `after 400 steps the phase has flowed from 1/16 to ${(Number(fx(x) >> (P - 40n)) / 2 ** 40).toFixed(4)}, between 1/2 and 0.52`);
 }
 
@@ -869,11 +810,6 @@ section('no parameter is ignored');
 
 section('the engine on the torus');
 {
-  /* Where each vertex is on the drawn torus is read here from
-     tessVertexToTorus's own angles, theta = atan2(w, x) + pi and
-     phi = atan2(z, y) + pi with x, y, z, w the bits as -1/+1, not from the
-     kernel's Gray table. Every circulation is recomputed by walking a face's
-     corners and summing A along each side, with no face or cube table. */
   const quarter = t => ((Math.round((t - Math.PI / 4) / (Math.PI / 2)) % 4) + 4) % 4;
   const sgnb = (k, b) => ((k >> b) & 1) ? 1 : -1;
   const at = k => [quarter(Math.atan2(sgnb(k, 3), sgnb(k, 0)) + Math.PI), quarter(Math.atan2(sgnb(k, 2), sgnb(k, 1)) + Math.PI)];
@@ -881,11 +817,9 @@ section('the engine on the torus');
   ok(P.every(([r, s], k) => K.ringThetaOf(k) === r && K.ringPhiOf(k) === s) && new Set(P.map(([r, s]) => r * 4 + s)).size === 16,
      'every vertex sits at the lattice position tessVertexToTorus\'s angles give it, each position once');
   const step4 = (a, b) => (b - a + 4) % 4 === 1 ? 1 : (a - b + 4) % 4 === 1 ? -1 : 0;
-  /* A on the oriented side u -> w of the cube, from the potential on its edges */
   const edgeOf = (u, w) => { const a = Math.log2(u ^ w), base = Math.min(u, w); return [K.MAG_EDGES.findIndex(([v, b]) => v === base && b === a), u < w ? 1 : -1]; };
   const side = (A, u, w) => { const [e, sg] = edgeOf(u, w); return sg > 0 ? A[e] : Q.neg(A[e]); };
   const circ = (A, cs) => cs.reduce((t, u, k) => Q.add(t, side(A, u, cs[(k + 1) % 4])), Q.ZERO);
-  /* the 24 squares of the 4-cube, each as its four corners in a loop */
   const squares = [];
   for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) for (let v = 0; v < 16; v++) if (!(v & ((1 << a) | (1 << b))))
     squares.push([v, v ^ (1 << a), v ^ (1 << a) ^ (1 << b), v ^ (1 << b)]);
@@ -893,7 +827,6 @@ section('the engine on the torus');
     const th = cs.map(k => P[k][0]), ph = cs.map(k => P[k][1]);
     if (ph.every(x => x === ph[0]) && new Set(th).size === 4) return { kind: 'hole', ring: ph[0], dir: step4(th[0], th[1]) };
     if (th.every(x => x === th[0]) && new Set(ph).size === 4) return { kind: 'tube', ring: th[0], dir: step4(ph[0], ph[1]) };
-    /* a cell: unwrap the corners around the first and take the loop's signed area */
     const u = cs.map(k => [(P[k][0] - th[0] + 5) % 4 - 1, (P[k][1] - ph[0] + 5) % 4 - 1]);
     let area = 0; for (let k = 0; k < 4; k++) area += u[k][0] * u[(k + 1) % 4][1] - u[(k + 1) % 4][0] * u[k][1];
     const lo = (xs) => { const m = [...new Set(xs)]; return (m[1] - m[0] + 4) % 4 === 1 ? m[0] : m[1]; };
@@ -903,7 +836,6 @@ section('the engine on the torus');
   ok(C.filter(c => c.kind === 'hole').length === 4 && C.filter(c => c.kind === 'tube').length === 4 &&
      new Set(C.filter(c => c.kind === 'cell' && c.unit).map(c => c.r * 4 + c.s)).size === 16,
      'the 24 squares are 4 loops round the torus, 4 round the tube and the 16 unit cells, each once (hole_loop, tube_loop, cells_tile)');
-  /* the gate's own reading of a potential on the torus */
   const read = (A, chi) => {
     const AF = K.MAG_EDGES.map(([v, , h], e) => Q.sub(A[e], Q.mul(Q.mk(1n, 10n), Q.sub(chi[h], chi[v]))));
     const hole = [], tube = [], cells = [[], [], [], []];
@@ -934,9 +866,8 @@ section('the engine on the torus');
   ok(agree && exact, 'the kernel\'s hole, tube and cell fluxes and its edge flows are exactly the gate\'s own circulations on 40 exact potentials', where);
   ok(laws, 'from one loop to the next the flux steps by exactly the circulation of the cells between (hole_flux_step_y/z, tube_flux_step_x/w)');
   ok(balanced, 'the kernel decides all eight strip balances on each of them (cube_strip)');
-  /* and on a run: the S9 · S11 · S29 preset, every step */
   const X = A4;
-  const params = { dt: X.fromQ(Q.mk(1n, 64n)), dielectricScale: X.fromQ(Q.mk(1n, 8n)), coherence: Q.mk(1n, 4n),
+  const params = { flowNu: X.fromQ(Q.mk(1n, 4n)), flowDrive: X.ZERO, dt: X.fromQ(Q.mk(1n, 64n)), dielectricScale: X.fromQ(Q.mk(1n, 8n)), coherence: Q.mk(1n, 4n),
     appliedH: X.fromQ(Q.mk(1n, 64n)), mstvq: X.fromQ(Q.mk(1n, 128n)),
     tgcr: X.fromQ(Q.mk(1n, 256n)), zpe: X.fromQ(Q.mk(1n, 512n)), zpeSource: X.ZERO,
     geoD: X.fromQ(Q.mk(1n, 16n)), geoM: X.fromQ(Q.mk(1n, 8n)), geoP: X.fromQ(Q.mk(1n, 128n)),
@@ -961,12 +892,6 @@ section('the engine on the torus');
 
 section('the sources of the fields around the construct');
 {
-  /* The current J = (d1)^T B and the charge rho = (d0)^T d0 q are recomputed
-     here from the 4-cube itself: the gate walks each square's corners
-     base -> +a -> +a+b -> +b to find which edges its boundary runs along and
-     which way, with no edge or face table of the kernel's; the neighbours of a
-     vertex are the four that differ from it in one bit. Only which square a
-     face index names (its base and two axes) is read from the kernel. */
   const edgeAt = (u, w) => { const a = Math.log2(u ^ w); return K.MAG_EDGES.findIndex(([v, b]) => v === Math.min(u, w) && b === a); };
   const walkJ = B => {
     const J = new Array(32).fill(Q.ZERO);
@@ -977,7 +902,6 @@ section('the sources of the fields around the construct');
     });
     return J;
   };
-  /* net current into each vertex, from J alone */
   const inflow = J => Array.from({ length: 16 }, (_, v) => [0, 1, 2, 3].reduce((t, a) => {
     const w = v ^ (1 << a), e = edgeAt(v, w);
     return w < v ? Q.add(t, J[e]) : Q.sub(t, J[e]); }, Q.ZERO));
@@ -989,13 +913,10 @@ section('the sources of the fields around the construct');
     const q = Array.from({ length: 16 }, (_, v) => Q.mk(BigInt(((v + 2) * (trial + 11) * 6151) % 401 - 200), BigInt(1 + ((v * trial) % 6))));
     const J = K.currentOf(B);
     if (!(J.every(Q.isExact) && eqv(J, walkJ(B)))) { jSame = false; where = 'trial ' + trial; }
-    /* these fluxes are not the curl of anything: conservation is d1 d0 = 0,
-       not a property of the potential */
     if (!inflow(J).every(Q.isZero)) kirch = false;
     const rho = K.laplacianV(q);
     if (!(rho.every(Q.isExact) && eqv(rho, lap(q)))) rSame = false;
     if (!Q.isZero(rho.reduce((t, x) => Q.add(t, x), Q.ZERO))) neutral = false;
-    /* the kernel's flags on a potential whose curl is this trial's */
     const A = K.MAG_EDGES.map((_, e) => Q.mk(BigInt(((e + 1) * (trial + 5) * 3571) % 801 - 400), BigInt(1 + e % 4)));
     const sd = K.sourcesData(A, q);
     if (!(sd.kirchhoff === true && sd.neutral === true && eqv(sd.current, walkJ(K.curlA(A))) && eqv(sd.charge, lap(q)))) flags = false;
@@ -1005,9 +926,8 @@ section('the sources of the fields around the construct');
   ok(rSame, 'each vertex\'s charge is the dielectric there less its four neighbours\', summed (rho = (d0)^T d0 q, charge_laplacian), on 40 dielectrics');
   ok(neutral, 'the charges sum to zero (charge_neutral, recomputed)');
   ok(flags, 'sourcesData gives exactly these, and decides both laws true, on 40 potentials and dielectrics');
-  /* and on a run: the S9 · S11 · S29 preset's sources are the gate's and not empty */
   const X = A4;
-  const params = { dt: X.fromQ(Q.mk(1n, 64n)), dielectricScale: X.fromQ(Q.mk(1n, 8n)), coherence: Q.mk(1n, 4n),
+  const params = { flowNu: X.fromQ(Q.mk(1n, 4n)), flowDrive: X.ZERO, dt: X.fromQ(Q.mk(1n, 64n)), dielectricScale: X.fromQ(Q.mk(1n, 8n)), coherence: Q.mk(1n, 4n),
     appliedH: X.fromQ(Q.mk(1n, 64n)), mstvq: X.fromQ(Q.mk(1n, 128n)),
     tgcr: X.fromQ(Q.mk(1n, 256n)), zpe: X.fromQ(Q.mk(1n, 512n)), zpeSource: X.ZERO,
     geoD: X.fromQ(Q.mk(1n, 16n)), geoM: X.fromQ(Q.mk(1n, 8n)), geoP: X.fromQ(Q.mk(1n, 128n)),
@@ -1028,6 +948,209 @@ section('the sources of the fields around the construct');
   ok(runOk && live === 30, `on 30 steps of the S9 · S11 · S29 preset the sources are the gate's, both laws hold to the width of the intervals, and current and charge are both certainly present (${live}/30 steps, certified at ${run.bits} bits)`);
 }
 
+section('the quick step');
+{
+  const still = PARAMS({ zpeSource: X.fromQ(Q.ONE), vortex: Q.mk(3n) }), driven = { ...still, flowDrive: X.fromQ(Q.mk(4n)), flowNu: X.fromQ(Q.mk(1n, 16n)) }, all = Array.from({ length: 29 }, (_, i) => i + 1);
+  for (const [name, ids, mode, from, steps, p] of [['no sutra', [], 'SERIES', 256, 24, still], ['S9 S11 S29', [9, 11, 29], 'PARALLEL', 1024, 24, still], ['S9 S11 S29 with the flow driven', [9, 11, 29], 'PARALLEL', 1024, 24, driven], ['all 29 with the flow driven', all, 'SYMMETRIC_CONCURRENT', 2048, 14, driven]]) {
+    const act = ids.map(id => ({ id, strength: Q.ONE }));
+    const run = K.certify(() => {
+      let a = K.initEngine(), b = K.initEngine(), ramp = [], shares = Array(16).fill(Q.HALF), same = 0;
+      const formula = K.formulaOf(a.psi, act, mode, K.timeOf(0));
+      for (let s = 0; s < steps; s++) {
+        const rs = K.rampStep(ramp, act, 10), part = s < 10 ? Q.mk(1n, 10n) : Q.ZERO; ramp = rs.ramp;
+        a = K.step(a, p, rs.active, mode, formula, part); b = K.advance(b, p, rs.active, mode, formula, part);
+        const through = [K.carryThrough(shares, a.last), K.carryThrough(shares, b.last)]; shares = through[0];
+        if (['psi', 'dielectric', 'magA', 'magChi', 'flow'].every(k => sameQ(a[k], b[k])) && ['tgcrKappa', 'mayaPhase', 'mayaErr'].every(k => ident(a[k], b[k])) && a.frame === b.frame && sameQ(...through)) same++;
+      }
+      return same;
+    }, from);
+    ok(run.value === steps, `${name}: the step the spare run takes leaves the same field, dielectric, magnetism, flow, Maya phase and shares as the full step, bit for bit, on ${steps} steps at ${run.bits} bits`, `${run.value} of ${steps}`);
+  }
+}
+
+section('the seed');
+{
+  const put = L => Array.from({ length: 16 }, (_, v) => { const hw = [0, 1, 2, 3].filter(k => v >> k & 1).length, d = BigInt(1 + (hw - 2) ** 2);
+    return L.reduce((t, x, k) => v >> k & 1 ? Q.add(t, x) : Q.sub(t, x), Q.mk(1n, d)); });
+  const first = [3n, 4n, 5n, 6n].map(n => Q.mk(n));
+  ok(sameQ(K.LAMBDA0, first) && sameQ(K.initState(), put(first)) && sameQ(K.initEngine().psi, put(first)), 'without a seed the field starts from lambda = 3, 4, 5, 6 forwarded, plus 1/(1 + (layer - 2)^2) at each corner');
+  let started = 0, back = 0, energy = 0;
+  for (let t = 0; t < 40; t++) {
+    const L = [0, 1, 2, 3].map(() => t < 30 ? Q.mk(rnd(6) % 41n - 20n) : Q.mk(rnd(9) - 256n, rnd(5) + 1n)), e = K.initEngine(L);
+    if (sameQ(e.psi, put(L))) started++;
+    if (sameQ(K.inverseL(e.psi), L)) back++;
+    if (ident(e.energyLedger, energyQ(put(L))) && e.frame === 0 && e.last === null) energy++;
+  }
+  ok(started === 40 && back === 40 && energy === 40, 'on 40 seeds, whole and fractional, the field is that of the seed, lambda is read back from it exactly, and the energy starts at the sum of its squares', `${started}, ${back}, ${energy} of 40`);
+}
+
+section('a sutra at work');
+{
+  const turn = (psi, terms, al) => {
+    const out = psi.slice();
+    for (const c of terms) { const t = Q.mul(al, c), t2 = Q.mul(t, t), n = Q.div(Q.ONE, Q.add(Q.ONE, t2)), cos = Q.mul(Q.sub(Q.ONE, t2), n), sin = Q.mul(Q.mk(2n), Q.mul(t, n));
+      for (const group of K.BOOK.MATCHINGS) for (const [l, r] of group) { const u = out[l], v = out[r]; out[l] = Q.sub(Q.mul(cos, u), Q.mul(sin, v)); out[r] = Q.add(Q.mul(sin, u), Q.mul(cos, v)); } }
+    return out;
+  };
+  const states = [K.initState(), Array.from({ length: 16 }, (_, v) => Q.mk(BigInt(((v + 3) * 104729) % 91 - 45), 7n)), Array.from({ length: 16 }, (_, v) => Q.mk(BigInt(v ? v * 5 - 38 : 361), 3n))];
+  let good = 0, kept = 0, n = 0;
+  const bad = [], refused = [];
+  for (const psi of states) for (let id = 1; id <= 29; id++) for (const s of [Q.ONE, Q.mk(3n, 10n)]) {
+    let w;
+    try { w = K.certify(() => { const f = K.sutraWork(id, psi, s), al = Q.mul(Q.mk(BigInt(id), 435n), s), ops = K.BOOK.operandsOf(id, psi), terms = K.BOOK.terms(id, ops), after = turn(psi, terms, al), moved = energyQ(after.map((x, i) => Q.sub(x, psi[i])));
+      return { same: JSON.stringify(K.serializeExact(f.operands)) === JSON.stringify(K.serializeExact(ops)) && sameQ(f.terms, terms) && ident(f.alpha, al) && ident(f.energy, energyQ(psi)) && near(f.moved, moved), kept: f.ok && f.failed.length === 0 && near(energyQ(after), energyQ(psi)) }; }).value; }
+    catch (e) { if (e instanceof RangeError) { refused.push(id); continue; } throw e; }
+    n++; if (w.same) good++; else bad.push('S' + id); if (w.kept) kept++;
+  }
+  ok(good === n && kept === n && n === 170 && refused.join() === '1,1,12,12', `what the panel shows of a sutra at work is what the method does: on ${n} cases its numbers, its terms, alpha = id/435 x strength, and how far they move the field, with the energy kept; and only S1 and S12 refuse, at a denominator above 999`, `${good} and ${kept} of ${n}: ${bad.join(' ')}; refused ${refused.join(' ')}`);
+}
+
+section('a step file calculated again');
+{
+  const p = PARAMS({ zpeSource: X.fromQ(Q.ONE), vortex: Q.mk(3n), flowDrive: X.fromQ(Q.mk(2n)), flowNu: X.fromQ(Q.mk(1n, 8n)) }), act = [3, 9, 27].map(id => ({ id, strength: Q.mk(3n, 10n) }));
+  const run = K.certify(() => { const go = modelRun(act, 'SYMMETRIC_CONCURRENT'); let e = K.initEngine(); for (let s = 0; s < 4; s++) e = go(e, p); return e; }), eng = run.value;
+  const text = JSON.stringify({ frame: eng.frame, last: K.serializeLast(eng.last), psi: K.serializeState(eng.psi), dielectric: eng.dielectric.map(K.serializeQ), tgcrKappa: K.serializeQ(eng.tgcrKappa),
+    mayaPhase: K.serializeQ(eng.mayaPhase), mayaErr: K.serializeQ(eng.mayaErr), magA: eng.magA.map(K.serializeQ), magChi: eng.magChi.map(K.serializeQ), flow: eng.flow.map(K.serializeQ) });
+  const was = K.workBits(), r = K.replayStep(JSON.parse(text));
+  ok(r.differ.length === 0 && r.parts.length === 8 && eng.flow.every(x => !Q.mayZero(x)) && r.frame === 4 && r.bits === run.bits && r.sutras.join() === '3,9,27' && K.workBits() === was, `an exported step is calculated again from its file: all ${r.parts.length} parts come out the same, and the working precision is put back`, JSON.stringify(r));
+  const nudge = o => { const e = 'lo' in o ? o.lo : o; e.n = String(BigInt(e.n) + 1n); }, list = x => Array.isArray(x) ? x : x.psi || x.values;
+  const marks = { 'a corner of the field it ends with': f => nudge(list(f.psi)[7]), 'its dielectric': f => nudge(f.dielectric[2]), 'its stiffness': f => nudge(f.tgcrKappa), 'its Maya phase': f => nudge(f.mayaPhase), 'its potential A': f => nudge(f.magA[11]),
+    'its potential chi': f => nudge(f.magChi[5]), 'its flow': f => nudge(f.flow[3]), 'the flow it starts from': f => nudge(f.last.flowIn[8]), 'the drive of the flow': f => nudge(f.last.params.flowDrive.a), 'its viscosity': f => nudge(f.last.params.flowNu.a), 'a corner of the field it starts from': f => nudge(list(f.last.input)[3]), 'the magnetism it starts from': f => nudge(f.last.magAIn[20]), 'the field the formula was worked out from': f => nudge(list(f.last.formula.input)[0]),
+    'the strength of a sutra': f => nudge(f.last.formula.activeSutras[1].strength), 'the vortex': f => nudge(f.last.params.vortex), 'the share of the formula': f => nudge(f.last.formulaPart) };
+  const missed = Object.entries(marks).filter(([, act]) => { const f = JSON.parse(text); act(f); try { return K.replayStep(f).differ.length === 0; } catch (e) { return !(e instanceof RangeError); } }).map(([name]) => name);
+  ok(missed.length === 0 && K.workBits() === was, `changed by the smallest amount in any of ${Object.keys(marks).length} places, the file is caught: ${Object.keys(marks).join(', ')}`, missed.join(', '));
+  const other = JSON.parse(text); other.last.exactBits = 2048;
+  ok(throwsRange(() => K.replayStep(other)), 'a file written at another limit of exact size is refused');
+}
+
+section('the Navier-Stokes flow');
+{
+  const F = (n, d = 1n) => { let a = n < 0n ? -n : n, b = d; while (b) [a, b] = [b, a % b]; return a ? { n: n / a, d: d / a } : { n: 0n, d: 1n }; };
+  const add = (x, y) => F(x.n * y.d + y.n * x.d, x.d * y.d), sub = (x, y) => F(x.n * y.d - y.n * x.d, x.d * y.d), mul = (x, y) => F(x.n * y.n, x.d * y.d), sum = xs => xs.reduce(add, F(0n)), eq = (x, y) => x.n === y.n && x.d === y.d;
+  const AX = [0, 1, 2, 3], half = F(1n, 2n), wasExact = K.exactBits(), was = K.workBits(), edgeOf = new Map(K.MAG_EDGES.map(([v, a], e) => [v * 4 + a, e])), at = (u, v, a) => u[edgeOf.get((v & ~(1 << a)) * 4 + a)];
+  const curl = (u, v, a, b) => { const o = v & ~(1 << a) & ~(1 << b); return sub(sub(at(u, o | 1 << a, b), at(u, o, b)), sub(at(u, o | 1 << b, a), at(u, o, a))); };
+  const spread = (u, v) => sum(AX.map(a => v >> a & 1 ? at(u, v, a) : mul(F(-1n), at(u, v, a)))), total = xs => sum(xs.map(x => mul(x, x)));
+  const cases = [[4n, 1n, 3n, 7, 19], [2n, 16n, -5n, 5, 23], [1n, 64n, 1n, 11, 29]], bad = [], sizes = [];
+  let edges = 0, corners = 0;
+  K.setExactBits(null);
+  try {
+    for (const [drive, nu64, vortex, a1, m1] of cases) {
+      const p = PARAMS({ vortex: Q.mk(vortex), flowDrive: X.fromQ(Q.mk(drive)), flowNu: X.fromQ(Q.mk(nu64, 64n)) }), psi = Array.from({ length: 16 }, (_, v) => Q.mk(BigInt((v * v * a1) % m1 - 8), BigInt(v % 3 + 1)));
+      const start = Array.from({ length: 17 }, (_, i) => Q.mk(BigInt((i * i * a1) % m1 - 9), BigInt(8 * (i % 4 + 2)))), S = K.flowStep(start, psi, p), R = K.flowReport(S), after = K.flowCarry(psi, K.flowCarrier(S.uMid, p));
+      const u = S.u, w = R.uStar, z = S.uNext, dt = F(1n, 64n), nu = F(nu64, 64n), mid = u.map((x, e) => mul(half, add(x, w[e]))), carry = u.map((x, e) => mul(half, add(x, z[e]))), miss = what => { if (!bad.includes(what)) bad.push(what); };
+      if (![...w, ...z, ...after, ...R.head].every(Q.isExact)) miss('a number is no longer exact');
+      for (let v = 0; v < 16; v++) { corners++; for (const [name, f] of [['at the start', u], ['pushed', w], ['at the end', z]]) if (spread(f, v).n !== 0n) miss(`the flow ${name} has a source at a corner`); }
+      K.MAG_EDGES.forEach(([v, a, h], e) => {
+        edges++;
+        const turning = sum(AX.filter(b => b !== a).map(b => mul(curl(u, v, a, b), mul(half, add(at(mid, v, b), at(mid, h, b)))))), force = mul(mul(F(drive * vortex, 256n), psi[v]), psi[h]);
+        if (!eq(sub(w[e], u[e]), mul(dt, sub(add(turning, force), sub(R.head[h], R.head[v]))))) miss('momentum');
+        const bend = sum([mul(F(2n), z[e]), ...AX.filter(b => b !== a).map(b => sub(z[e], at(z, v ^ 1 << b, a)))]);
+        if (!eq(sub(z[e], w[e]), mul(mul(F(-1n), mul(nu, dt)), bend))) miss('viscosity');
+      });
+      for (let v = 0; v < 16; v++) {
+        const in4 = sum(AX.map(a => { const x = mul(mul(half, at(carry, v, a)), mul(half, add(psi[v ^ 1 << a], after[v ^ 1 << a]))); return v >> a & 1 ? x : mul(F(-1n), x); }));
+        if (!eq(sub(after[v], psi[v]), mul(dt, in4))) miss('the field carried by the flow');
+      }
+      const work = mul(dt, sum(K.MAG_EDGES.map(([v, , h], e) => mul(mul(mul(F(drive * vortex, 256n), psi[v]), psi[h]), mid[e]))));
+      if (!eq(mul(half, sub(total(w), total(u))), work) || !eq(R.work, work)) miss('the work of the force');
+      if (!eq(R.lost, mul(half, sub(total(w), total(z)))) || R.lost.n <= 0n) miss('the loss to viscosity');
+      if (!eq(total(after), total(psi)) || !eq(sum(after), sum(psi))) miss('the energy or the sum of the carried field');
+      const { cells, ring, tube, given } = R.stream;
+      if (!given || !K.TORUS_EDGES.every((t, e) => { const [r, s] = t.dir > 0 ? t.from : t.to, here = cells[r][s], x = t.theta ? add(ring, sub(here, cells[r][(s + 3) % 4])) : add(tube, sub(cells[(r + 3) % 4][s], here)); return eq(x, t.dir > 0 ? z[e] : mul(F(-1n), z[e])); })) miss('the streams drawn');
+      sizes.push(String(after[3].d).length);
+    }
+  } finally { K.setExactBits(wasExact); K.setWorkBits(was); }
+  ok(bad.length === 0 && edges === 96 && corners === 48, `worked out here from the cube's own bits in fractions without any limit (up to ${Math.max(...sizes)} digits): on ${edges} edges the momentum equation with its pressure and the viscosity, on ${corners} corners no source, the field carried, its energy and sum kept, the work, the loss and the drawn streams, all exactly`, bad.join(', '));
+  const rest = PARAMS({ vortex: Q.mk(3n) }), run = K.certify(() => { let e = K.initEngine(); const f = K.formulaOf(e.psi, [], 'SERIES', K.timeOf(0)); let same = 0; for (let s = 0; s < 6; s++) { e = K.step(e, rest, [], 'SERIES', f, Q.ZERO); if (sameQ(e.last.afterN, e.last.afterT) && e.flow.every(x => Q.isExact(x) && x.n === 0n)) same++; } return same; }).value;
+  ok(run === 6, 'not driven, a flow at rest stays at rest and leaves the field as it is, bit for bit, on 6 steps', String(run));
+  const spin = PARAMS({ vortex: Q.mk(3n), flowDrive: X.fromQ(Q.mk(4n)), flowNu: X.fromQ(Q.mk(1n, 4n)) }), told = K.certify(() => {
+    let e = K.initEngine(), names = new Set(), held = 0, falls = 0;
+    const f = K.formulaOf(e.psi, [], 'SERIES', K.timeOf(0)), size = x => x.reduce((s, y) => Q.add(s, Q.mul(y, y)), Q.ZERO);
+    for (let s = 0; s < 24; s++) {
+      const before = size(K.flowOfModes(e.flow));
+      e = K.step(e, s < 12 ? spin : { ...spin, flowDrive: X.ZERO }, [], 'SERIES', f, Q.ZERO);
+      const c = K.flowClaims(e.last); if (c.ok) held++; c.results.forEach(r => names.add(r.name));
+      if (s >= 12 && Q.cmp(size(K.flowOfModes(e.flow)), before) < 0) falls++;
+    }
+    return { held, falls, names: [...names] };
+  }).value;
+  ok(told.held === 24 && told.names.length === 10 && told.falls === 12, `driven for 12 steps and left alone for 12, every one of its ${told.names.length} statements holds at each step, and left alone it loses energy at each step`, JSON.stringify(told));
+  ok(throwsRange(() => K.flowStep(Array(17).fill(Q.ZERO), K.initState(), { ...spin, flowNu: X.ZERO })) && throwsRange(() => K.flowStep(Array(17).fill(Q.ZERO), K.initState(), { ...spin, flowNu: X.fromQ(Q.mk(-1n)) })), 'a flow without viscosity, or with a negative one, is refused');
+}
+
+section('the run in the page keeps its pace');
+{
+  const shim = "const { parentPort } = require('node:worker_threads'); const self = { postMessage: m => parentPort.postMessage(m), set onmessage(f) { parentPort.on('message', data => f({ data })); } };\n";
+  const engine = HTML.slice(HTML.indexOf('const KERNEL_FACTORY = () => {'), HTML.indexOf('const KERNEL = KERNEL_FACTORY();')) + 'const KERNEL = KERNEL_FACTORY();\n';
+  const roles = new Function(HTML.slice(HTML.indexOf('const RUN_CODE = `'), HTML.indexOf('const AUDIT_WORKER_HANDLER = `')) + 'return [KERNEL_WORKER_HANDLER, SPARE_WORKER_HANDLER];')();
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const threads = async (work, code = engine) => {
+    const both = roles.map(role => new Worker(shim + code + role, { eval: true })), link = new MessageChannel(), waiting = [], got = [];
+    both[0].postMessage({ type: 'link', port: link.port1 }, [link.port1]); both[1].postMessage({ type: 'link', port: link.port2 }, [link.port2]);
+    const broken = new Promise((_, refuse) => { for (const w of both) w.on('error', refuse); });
+    both[0].on('message', m => { if (waiting.length) waiting.shift()(m); else got.push(m); });
+    const hear = () => got.length ? Promise.resolve(got.shift()) : new Promise(give => waiting.push(give));
+    try { return await Promise.race([work({ send: m => both[0].postMessage(m), hear }), broken]); }
+    finally { await Promise.all(both.map(w => w.terminate())); }
+  };
+  const all = Array.from({ length: 29 }, (_, i) => i + 1), of = ids => ids.map(id => ({ id, strength: Q.ONE, args: [Q.ONE] })), still = PARAMS({ zpeSource: X.fromQ(Q.ONE), vortex: Q.mk(3n) }), driven = { ...still, flowDrive: X.fromQ(Q.mk(4n)), flowNu: X.fromQ(Q.mk(1n, 16n)) };
+  const start = (p, ids, mode, version = 1) => ({ type: 'config', version, epoch: 7, active: of(ids), composition: mode, glide: 10, params: p, reset: true, seed: K.LAMBDA0 });
+  {
+    const told = [], states = [];
+    await threads(async ({ send, hear }) => {
+      send(start(driven, all, 'PARALLEL')); states.push(await hear());
+      while (states.length < 320 && !told.length) { send({ type: 'next' }); let m; while ((m = await hear()).type === 'again') told.push(m); states.push(m); }
+    });
+    const last = states[states.length - 1], n = states.length - 1, e = K.certify(() => { const go = modelRun(of(all), 'PARALLEL'); let e = K.initEngine(); for (let s = 0; s < n; s++) e = go(e, driven); return e; }, last.bits).value;
+    ok(told.length > 0 && told.every((m, i) => m.epoch === 7 && m.bits === last.bits && m.of === n - 1 && m.at <= m.of && (!i || m.at >= told[i - 1].at)) && last.type === 'state' && last.state.frame === n && last.bits > states[n - 1].bits && last.state.psi.every((x, i) => near(x, e.psi[i])),
+       `asked for steps faster than the spare run can follow, the run waits for it when its numbers run out, says how far it is (${told.map(m => m.at).join(', ')} of ${told[0] && told[0].of} at ${last.bits} bits), and goes on with the right field`, JSON.stringify(told));
+  }
+  {
+    const tight = engine.replace('const MAX_WORK_BITS = 1 << 16;', 'const MAX_WORK_BITS = 1 << 11;'), seen = [];
+    await threads(async ({ send, hear }) => {
+      send(start(driven, all, 'PARALLEL')); await hear();
+      let m;
+      for (let s = 0; s < 400; s++) { send({ type: 'next' }); while ((m = await hear()).type === 'again'); if (m.type === 'halted') break; }
+      seen.push(m); send(start(driven, [], 'SERIES', 2)); seen.push(await hear()); send({ type: 'next' }); seen.push(await hear());
+    }, tight);
+    ok(tight !== engine && seen[0].type === 'halted' && seen[0].frame > 150 && seen[0].reason.message === 'a decision is still not decided at 2048 bits, the most this kernel carries; the run is refused rather than guessed' && seen[1].type === 'state' && seen[1].state.frame === 0 && seen[2].type === 'state' && seen[2].state.frame === 1,
+       `with the most it may carry set to 2048 bits, the run is refused at step ${seen[0].frame + 1} rather than guessed, and starts again from the seed when asked`, JSON.stringify(seen.map(m => [m.type, m.reason])));
+  }
+  const plans = [['no sutra on', 100, [[0, [], 'SERIES']]], ['all 29 in PARALLEL, past the step where it goes on at twice the bits', 180, [[0, all, 'PARALLEL']]], ['sutras switched on, over and off', 70, [[0, [9, 11, 29], 'PARALLEL'], [7, [3], 'SERIES'], [16, all, 'SYMMETRIC_CONCURRENT'], [40, [], 'SERIES']]],
+    ['the flow driven through all 29', 130, [[0, all, 'PARALLEL']], driven]];
+  for (const [name, steps, plan, p = still] of plans) {
+    const slow = [], states = [];
+    let halted = '';
+    await threads(async ({ send, hear }) => {
+      let version = 0;
+      for (let s = 0; s < steps && !halted; s++) {
+        for (const [at, ids, mode] of plan) if (at === s) { send({ ...start(p, ids, mode, ++version), reset: s === 0 }); if (s === 0) await hear(); }
+        const t0 = performance.now(); send({ type: 'next' });
+        let m; while ((m = await hear()).type === 'again');
+        slow.push(performance.now() - t0);
+        if (m.type !== 'state') { halted = JSON.stringify(m.reason); break; }
+        states.push(m); await wait(120 - (performance.now() - t0));
+      }
+    });
+    const direct = K.certify(() => {
+      let run = { e: K.initEngine(), ramp: [], f: null, k: 0, act: [], mode: 'SERIES', carried: Array(16).fill(Q.ZERO), ck: Q.ZERO, leaving: Array(16).fill(Q.ZERO), lk: Q.ZERO }, same = 0;
+      for (let s = 0; s < states.length; s++) {
+        for (const [at, ids, mode] of plan) if (at === s) { const base = run.e.psi.map((x, i) => Q.sub(Q.sub(x, run.carried[i]), run.leaving[i]));
+          run = { ...run, act: of(ids), mode, f: K.formulaOf(base, of(ids), mode, K.timeOf(run.e.frame)), k: 0, leaving: run.leaving.map((x, i) => Q.add(x, run.carried[i])), lk: Q.add(run.lk, run.ck), carried: Array(16).fill(Q.ZERO), ck: Q.ZERO }; }
+        const n = 10, on = run.k < n, rs = K.rampStep(run.ramp, run.act, n), part = on ? Q.mk(1n, 10n) : Q.ZERO, out = on ? Q.mk(10n, BigInt(n - run.k)) : Q.ZERO;
+        const e = K.advance(run.e, p, rs.active, run.mode, K.formulaTaking(run.f, run.leaving.map(x => Q.mul(x, out)), Q.mul(run.lk, out)), part), left = Q.mk(BigInt(n - run.k - 1), BigInt(on ? n - run.k : 1));
+        const carried = on ? run.carried.map((x, i) => Q.add(x, Q.mul(run.f.delta[i], part))) : run.carried, leaving = !on ? run.leaving : run.k === n - 1 ? Array(16).fill(Q.ZERO) : run.leaving.map(x => Q.mul(x, left));
+        run = { ...run, e, ramp: rs.ramp, k: on ? run.k + 1 : run.k, carried: K.carryThrough(carried, e.last), leaving: K.carryThrough(leaving, e.last), ck: on ? Q.add(run.ck, Q.mul(run.f.kappaFeed, part)) : run.ck, lk: !on ? run.lk : run.k === n - 1 ? Q.ZERO : Q.mul(run.lk, left) };
+        const m = states[s].state;
+        if (m.frame === e.frame && m.psi.every((x, i) => near(x, e.psi[i])) && m.dielectric.every((x, i) => near(x, e.dielectric[i]))) same++;
+      }
+      return same;
+    }, 4096);
+    const worst = Math.max(...slow), sorted = slow.slice().sort((a, b) => a - b), bits = states.length ? states[states.length - 1].bits : 0;
+    ok(!halted && states.length === steps && direct.value === steps, `${name}: ${steps} steps of the page's own two threads are the run worked out here from the seed at ${direct.bits} bits, each number to within 2^-${TIGHT} of its size`, halted || `${direct.value} of ${steps}`);
+    ok(worst < 1000 && (steps < 120 || bits > states[0].bits), `${name}: asked for eight steps a second, it gives each in good time (median ${sorted[sorted.length >> 1].toFixed(0)} ms, longest ${worst.toFixed(0)} ms, the last worked at ${bits} bits)`, `${states[0] && states[0].bits} to ${bits} bits`);
+  }
+}
 
 console.log(`\n${pass} passed, ${failures.length} failed`);
 if (failures.length) { for (const f of failures) console.log('  ' + f); process.exit(1); }
